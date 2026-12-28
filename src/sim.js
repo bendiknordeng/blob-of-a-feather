@@ -452,8 +452,11 @@ export class Sim {
     this.events.push({ k: 'kast', x: p.x, y: p.y, a: this.ang, l, id: i });
   }
 
-  // Samme snelle om igjen uten feste imellom gir aldri mer enn sist
-  slingV() { const S = this.sling, v = Math.min(P.STOPP, P.SVMIN + (P.SVMAX - P.SVMIN) * this.charge ** 1.3 + P.SMOM * Math.max(0, S.vin - 5)); return Math.min(v, this.used[S.id] ?? 99); }
+  // Samme snelle om igjen uten feste imellom: full lading gir like mye som det beste derfra, aldri mer. Et svakt første slyng låser deg ikke fast
+  slingV() {
+    const S = this.sling, best = this.used[S.id], c = this.charge ** 1.3, v = Math.min(P.STOPP, P.SVMIN + (P.SVMAX - P.SVMIN) * c + P.SMOM * Math.max(0, S.vin - 5)); if (best === undefined) return v;
+    const tak = Math.max(P.SVMAX, best); return Math.min(tak, Math.max(v, P.SVMIN + (tak - P.SVMIN) * c));
+  }
 
   endSling(why) { const S = this.sling; this.sling = null; this.lastSpool = S.id; this.spoolT = this.t; this.charging = false; this.charge = 0; this.air = 0; if (why) this.events.push({ k: 'slipp', why, x: this.p.x, y: this.p.y }); }
 
@@ -468,13 +471,14 @@ export class Sim {
     }
     if (S.ph === 1) {
       // Slyngen peker alltid oppover: fester du deg ovenfra, svinger du rundt og under snella før du kan sikte eller slippe
-      const off = Math.atan2(Math.sin(this.ang - UP), Math.cos(this.ang - UP)), opp = Math.abs(off) <= P.SVIFTE + 0.02;
+      const off = Math.atan2(Math.sin(this.ang - UP), Math.cos(this.ang - UP)), opp = Math.abs(off) <= P.SVIFTE + 0.02 && !(S.snur && Math.abs(off) > 0.1 && !i.x); if (!opp) S.snur = true; else if (S.snur) S.snur = false; // uten styring ender svingen rett under snella, ellers går neste slyng til siden
+      const grense = i.x ? P.SVIFTE : 0.06;
       if (i.jump) this.charge = Math.min(1, this.charge + h / P.SLAD);
       else if (S.t > 0.03 && opp) { S.ph = 2; S.t = 0; S.V = this.slingV(); S.v = S.V * 0.2; this.charging = false; this.events.push({ k: 'slipp2', x: p.x, y: p.y, c: this.charge, a: this.ang }); return; }
       if (S.t > P.SHOLD) { p.vx = Math.sin(this.ang) * S.w * S.L; p.vy = -Math.cos(this.ang) * S.w * S.L; this.endSling('siger'); return; }
       // pendel med styring på vinkelen, strikk på lengden
-      if (!opp) { const sd = off < 0 ? -1 : 1; S.w = 0; this.ang -= sd * Math.min(13 * h, Math.abs(off) - P.SVIFTE); S.L += (0.62 - S.L) * Math.min(1, 14 * h); S.u = 0; p.x = q[0] - Math.cos(this.ang) * S.L; p.y = q[1] - Math.sin(this.ang) * S.L; p.vx = p.vy = 0; return; }
-      let turn = -i.x * 17; if (i.y > 0) turn -= clamp(off * 9, -17, 17); if (i.y < 0) turn += 17 * (off < 0 ? -1 : 1);
+      if (!opp) { const sd = off < 0 ? -1 : 1; S.w = 0; this.ang -= sd * Math.min(13 * h, Math.max(0, Math.abs(off) - grense)); S.L += (0.62 - S.L) * Math.min(1, 14 * h); S.u = 0; p.x = q[0] - Math.cos(this.ang) * S.L; p.y = q[1] - Math.sin(this.ang) * S.L; p.vx = p.vy = 0; return; }
+      let turn = -i.x * 17; if (i.y > 0) turn -= clamp(off * 26, -17, 17); if (i.y < 0) turn += 17 * (off < 0 ? -1 : 1);
       S.w += (turn - Math.sin(off) * 1.6 - S.w * 6.5) * h; const L0 = 0.95 + 1.75 * this.charge ** 0.8; S.u += ((L0 - S.L) * 120 - S.u * 13) * h;
       let a = this.ang + S.w * h, L = clamp(S.L + S.u * h, Math.min(0.5, S.L), Math.max(P.NAA + 0.6, S.L)); const at = (b, l) => this.inside(q[0] - Math.cos(b) * l, q[1] - Math.sin(b) * l);
       if (at(a, L)) { if (!at(this.ang, L)) { a = this.ang; S.w *= -0.3; } else { L = Math.max(0.5, S.L - 11 * h); S.u = 0; if (!at(a, L)) S.w *= 0.9; } }
@@ -484,7 +488,7 @@ export class Sim {
       S.v = Math.min(S.V, S.v + S.V * 11 * h); S.L -= S.v * h; const c = Math.cos(this.ang), s = Math.sin(this.ang);
       if (S.L <= 0) {
         const r = this.spoolPos(S.id, this.t - 0.01, [0, 0]); p.x = q[0]; p.y = q[1]; p.vx = c * S.V + (q[0] - r[0]) * 60; p.vy = s * S.V + (q[1] - r[1]) * 60;
-        this.used[S.id] = Math.min(this.used[S.id] ?? 99, S.V); this.padTop = Math.max(this.padTop, p.y + Math.max(0, p.vy) ** 2 / (2 * P.G)); this.endSling(); this.flungT = this.t; this.axis = this.ang; this.touchT = -9; this.vis.ang = this.ang; this.vis.drop = 0; this.vis.vs = 6 + S.V * 0.35;
+        this.used[S.id] = Math.max(this.used[S.id] ?? 0, S.V); this.padTop = Math.max(this.padTop, p.y + Math.max(0, p.vy) ** 2 / (2 * P.G)); this.endSling(); this.flungT = this.t; this.axis = this.ang; this.touchT = -9; this.vis.ang = this.ang; this.vis.drop = 0; this.vis.vs = 6 + S.V * 0.35;
         this.events.push({ k: 'slynget', x: p.x, y: p.y, a: this.ang, v: S.V, id: S.id }); return;
       }
       if (this.inside(q[0] - c * S.L, q[1] - s * S.L, 0.1)) { p.vx = c * S.v; p.vy = s * S.v; this.endSling('stopp'); return; }

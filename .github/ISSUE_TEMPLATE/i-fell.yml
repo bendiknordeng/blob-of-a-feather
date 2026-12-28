@@ -14,12 +14,10 @@ body:
     attributes:
       label: Whose fault was it?
       options:
-        - The goose
-        - The magnet
         - The mattress was not where I left it
         - The other half of me
+        - Gravity
         - Someone spoke to me
-        - The light looked friendly
         - Mine (rare)
     validations:
       required: true

@@ -13,15 +13,23 @@
 
 </div>
 
----
+<img src="docs/flock.webp" alt="A flock of swallows takes off from a nest on a crescent moon. The smallest one follows" width="100%">
 
-<img src="docs/bird.webp" alt="The smallest bird in the flock loses its feathers one by one until it is completely bald" width="100%">
+<p align="center"><i>Birds do this every year. The smallest one was a little late.</i></p>
 
-The smallest bird in the flock was losing its feathers. One by one. Then all at once.
+<img src="docs/bird.webp" alt="The smallest bird loses its feathers in mid-air until it is completely bald" width="100%">
 
-<img src="docs/wake.webp" alt="A feather lands on a sleeping blob, which wakes up and looks at it" width="100%">
+<p align="center"><i>It was losing its feathers. One by one. Then all at once.</i></p>
 
-At the very bottom, a blob was asleep. It had never owned anything. Then it owned a feather, and drew the only reasonable conclusion: **it is a bird, and it has to return this.**
+<img src="docs/fall.webp" alt="A single white feather falls from the moon, through space and clouds, down to a neon sign in a scrapyard" width="100%">
+
+<p align="center"><i>One of them fell all the way down.</i></p>
+
+<img src="docs/wake.webp" alt="The feather lands on a sleeping green blob, which wakes up and looks at it" width="100%">
+
+<p align="center"><i>At the very bottom, a blob was asleep. It had never owned anything.</i></p>
+
+Now it owns a feather, and has drawn the only reasonable conclusion: **it is a bird, and it has to return this.**
 
 What follows is a climbing game in the tradition of games that do not love you back.
 
@@ -39,37 +47,6 @@ npm start        # http://localhost:5177
 | --- | --- |
 | 🟢 **Easy** | Each floor closes behind you. You lose a little. |
 | 🔴 **Hardcore** | Nothing closes. You lose all of it. |
-
-## Things a blob can do
-
-### Bounce
-
-<img src="docs/mattress.webp" alt="The blob drops from a container onto a pink mattress, flies fifteen metres up, grabs the side of a car, and slides off" width="100%">
-
-Pink things are bouncy. The further you fall, the higher you go. This clip shows a perfect fifteen-metre mattress jump, followed by what usually comes after one.
-
-If you see a faint pink glow along the bottom of the screen, there is a mattress down there. Probably.
-
-### Sling
-
-<img src="docs/sling.webp" alt="The blob throws half of itself at a spool, stretches like taffy and slings itself on top of a container" width="100%">
-
-Throw half of yourself at a spool, stretch, let go. The faster you arrive, the harder it throws you.
-
-### Be two blobs
-
-<img src="docs/split.webp" alt="The blob leaves half of itself on a button, hops away as a tiny blob, and calls the other half home" width="640">
-
-Leave half of you on a button. It stays there, asleep, doing its job. The rest of you is small, cannot sling and cannot hop in the air, but fits through nets. Call the other half home when you miss it.
-
-### Land badly
-
-<img src="docs/splat.webp" alt="The blob hits the ground, splatters in every direction, and slowly pulls itself together" width="640">
-
-You will pull yourself together. You always do.
-
-> [!TIP]
-> Press <kbd>Space</kbd> **exactly** as you hit the ground after a long fall, and you get 80 % of the height back. Mashing the button does nothing. We checked, because you are going to.
 
 ## Controls
 
@@ -103,25 +80,9 @@ Yes.
 (They only open once you have climbed as high as they lead. A shortcut is for people who have already taken the long way.)
 </details>
 
-<details>
-<summary><b>There is a light, far up. It looks friendly. Should I go to it?</b></summary>
-
-It does look friendly.
-</details>
-
-<details>
-<summary><b>I am stuck. Spoil something.</b></summary>
-
-- **The Scrapheap:** the button on the car opens the hatch in the ceiling, but only while something is on it. You have two halves.
-- **The Workshop:** one magnet runs while the button is held, the other while it is not. You can call your half home while you hang there.
-- **The Clockwork:** the plates swap every time you hop. Also when you hop in the air.
-- **The Rooftops:** fall from the highest thing you can find, into the lowest.
-- Everything above that, you have earned the right to be confused by. Press <kbd>H</kbd>.
-</details>
-
 ## Under the feathers
 
-No engine, no framework, no dependencies, no build step. The world has no model files, no textures and no sound files: every brick, cloud, goose and splat is made in code when the page loads. Only the fonts are fetched from outside.
+No engine, no framework, no dependencies, no build step. The world has no model files, no textures and no sound files: every brick, cloud and feather is made in code when the page loads. Only the fonts are fetched from outside.
 
 | File | What lives there |
 | --- | --- |
@@ -132,12 +93,12 @@ No engine, no framework, no dependencies, no build step. The world has no model 
 | [`src/scene.js`](src/scene.js), [`src/geo.js`](src/geo.js), [`src/snor.js`](src/snor.js) | Geometry, and the strings that hold up the sky |
 | [`src/renderer.js`](src/renderer.js), [`src/shaders.js`](src/shaders.js), [`src/env.js`](src/env.js) | WebGPU, clay and light |
 | [`src/audio.js`](src/audio.js), [`src/narrator.js`](src/narrator.js) | Sound, music, and someone with opinions |
-| [`src/film.js`](src/film.js), [`src/klipp.js`](src/klipp.js), [`src/fisk.js`](src/fisk.js) | Cutscenes. Do not read the last one |
+| [`src/film.js`](src/film.js), [`src/klipp.js`](src/klipp.js), [`src/fisk.js`](src/fisk.js) | Cutscenes |
 | [`src/laer.js`](src/laer.js), [`src/oppe.js`](src/oppe.js) | The tutorial, and everything that helps you see where you are going |
 | [`src/main.js`](src/main.js) | The game loop, controls, camera and saving |
 | [`tools/klatrer.mjs`](tools/klatrer.mjs) | A bot that looks for a way up |
 
-The code and its comments are in Norwegian. *Klump* means blob, *fjær* means feather, and *fisk* is none of your business.
+The code and its comments are in Norwegian. *Klump* means blob and *fjær* means feather. That gets you surprisingly far.
 
 The bot plays without a screen, thousands of attempts at a time, one area at a time. It has never complained:
 
@@ -145,32 +106,10 @@ The bot plays without a screen, thousands of attempts at a time, one area at a t
 npm run climb
 ```
 
----
-
-## The way down
-
-You have to climb it from the bottom. The README lets you fall.
-
-<table>
-<tr><td align="right"><b>254 m</b></td><td>🌙 A nest. Somebody is waiting.</td></tr>
-<tr><td align="right"><b>232 m</b></td><td><img src="docs/12-orbit.webp" alt="The Orbit" width="640"><br>Every little world thinks it is the floor.</td></tr>
-<tr><td align="right"><b>211 m</b></td><td><img src="docs/11-constellations.webp" alt="The Constellations" width="640"><br>Touch every star in a picture, and the picture becomes a thing. For a while.</td></tr>
-<tr><td align="right"><b>190 m</b></td><td><img src="docs/10-northern-lights.webp" alt="The Northern Lights" width="640"><br>Down is a matter of opinion here, and there is a button for it.</td></tr>
-<tr><td align="right"><b>169 m</b></td><td><img src="docs/09-bubble-works.webp" alt="The Bubble Works" width="640"><br>Someone makes bubbles. Someone else grows cacti. They do not speak.</td></tr>
-<tr><td align="right"><b>148 m</b></td><td><img src="docs/08-flyway.webp" alt="The Flyway" width="640"><br>A goose can carry half of you. All of you is a different conversation.</td></tr>
-<tr><td align="right"><b>127 m</b></td><td><img src="docs/07-thunderhead.webp" alt="The Thunderhead" width="640"><br>Lightning strikes copper. It is very punctual about it.</td></tr>
-<tr><td align="right"><b>106 m</b></td><td><img src="docs/06-sky.webp" alt="The Sky" width="640"><br>Gravity has almost given up on you. Use that.</td></tr>
-<tr><td align="right"><b>86 m</b></td><td><img src="docs/05-wires.webp" alt="The Wires" width="640"><br>This is where they waited for the smallest one. For a long time, by bird standards.</td></tr>
-<tr><td align="right"><b>66 m</b></td><td><img src="docs/04-rooftops.webp" alt="The Rooftops" width="640"><br>The chimneys are connected. Whatever speed you fall in with, you fly out with.</td></tr>
-<tr><td align="right"><b>41 m</b></td><td><img src="docs/03-clockwork.webp" alt="The Clockwork" width="640"><br>Every hop flips the day.</td></tr>
-<tr><td align="right"><b>20 m</b></td><td><img src="docs/02-workshop.webp" alt="The Workshop" width="640"><br>Magnets do not care what you are. Only about what is on the button.</td></tr>
-<tr><td align="right"><b>0 m</b></td><td><img src="docs/01-scrapheap.webp" alt="The Scrapheap" width="640"><br>Oh. Hello again.</td></tr>
-</table>
-
 <div align="center">
 
-**You fell 254 metres.**
+**Going up?**
 
-[Climb back up](#blob-of-a-feather) · [Tell someone about it](../../issues/new?template=i-fell.yml)
+[▶&nbsp; Play](https://bendiknordeng.github.io/blob-of-a-feather/) · [I fell](../../issues/new?template=i-fell.yml)
 
 </div>

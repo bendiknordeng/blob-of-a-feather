@@ -54,6 +54,7 @@ export const fisk = {
     }
     if (g) { const q = g.t, v = S(q, 2.7, SNAPP - 0.05), tent = q < 0.75 ? 1 : q < 1.1 ? (Math.sin(q * 60) > 0 ? 1 : 0.1) : 0; this.tegnFisk(it, { lx: L.x, ly: L.y + 0.5 * S(q, 1.15, 1.3), D: 11 - 9.6 * v, aapen: S(q, 2.75, 3.05) * (1 - S(q, SNAPP - 0.14, SNAPP)), oye: [S(q, 1.7, 1.95), S(q, 2.15, 2.35)], l: 0.07 + 0.35 * S(q, 1.6, 2.4) + 0.6 * v, tent }, t); return; }
     if (s.feather || !near(L.y, 16)) return; const d = Math.hypot(L.x - s.cx, L.y - s.cy);
+    if (this.cut) return; // åpningsfilmen røper ingenting
     this.tegnFisk(it, { lx: L.x, ly: L.y + 0.08 * Math.sin(t * 1.1), D: 11, l: 0.055, tent: 0.85 + 0.15 * Math.sin(t * 2.3) }, t); if (this.playing && Math.random() < 0.1) this.burst(1, L.x + (Math.random() - 0.5) * 0.8, L.y + (Math.random() - 0.5) * 0.8, { v: 0.3, life: 1.6, c: [2.4, 1.7, 0.5], s: 0.022, t: 5 });
     if (this.playing && d < 7 && s.still > 0.3) { if (this.stats.slukt) this.nar.once('lokk' + this.stats.slukt, 'You know what that is. You know exactly what that is.', 2); else this.nar.once('lokk', 'A golden feather. The bird never mentioned a golden feather.', 2); }
   },
