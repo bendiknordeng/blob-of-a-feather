@@ -40,6 +40,7 @@ h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: i
 #hud #ur { display: flex; align-items: center; gap: 8px; font-size: 27px; line-height: 1; opacity: 1; margin-top: 7px; } #ur svg { width: 27px; height: 30px; overflow: visible; } #urt { display: flex; } #urt i { width: .5em; text-align: center; } #urt .p { width: .24em; } #viser { transform-origin: 14px 17px; }
 #hud div { font-size: 21px; line-height: 1.2; opacity: .9; } #hud div:empty { display: none; }
 [data-mode=spill] #hud, [data-mode=fjaer] #hud { opacity: 1; }
+.skjerm { position: fixed; z-index: 3; right: clamp(12px, 2.4vw, 36px); top: clamp(8px, 2vh, 24px); display: inline-flex; align-items: center; gap: 10px; } body:not([data-mode=tittel]) .skjerm { opacity: 0; visibility: hidden; } .skjerm[hidden] { display: none; } .skjerm svg { width: 19px; height: 19px; fill: none; stroke: var(--k); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; overflow: visible; filter: drop-shadow(0 0 3px var(--n)) drop-shadow(0 0 8px var(--n)); transition: scale .2s; } .skjerm:hover svg { scale: 1.18; }
 #meny { position: fixed; right: clamp(10px, 2vw, 30px); top: clamp(10px, 2vh, 24px); width: 48px; height: 48px; background: none; opacity: 0; pointer-events: none; transition: opacity .4s; display: grid; place-content: center; gap: 6px; }
 #meny i { display: block; width: 24px; height: 3px; border-radius: 2px; background: var(--lys); box-shadow: 0 1px 6px #0008; }
 [data-mode=spill] #meny { opacity: .75; pointer-events: auto; } #meny:hover { opacity: 1; }
@@ -137,6 +138,7 @@ body[data-mode=slukt] #kort { display: none; }
 <body data-mode="laster">
 <canvas id="spill" aria-label="Blob of a Feather, a climbing game"></canvas>
 <h1>Blob of a Feather</h1>
+<button class="liten skjerm" id="fullt0"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg><span>Fullscreen</span></button>
 <section id="tittel">
   <p id="under">A feather fell on you. Its owner lives at the very top. You are a blob. That is not an obstacle.</p>
   <div class="valg" id="modus" role="radiogroup" aria-label="Mode"><label><input type="radio" name="modus" id="lett"><b>Easy</b></label><label><input type="radio" class="h" name="modus" id="hard"><b>Hardcore</b></label></div>

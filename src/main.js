@@ -536,7 +536,9 @@ async function boot() {
   let sure = 0; $('omstart').onclick = (e) => { if (!sure) { sure = 1; e.target.textContent = 'Sure? Everything is lost'; setTimeout(() => { sure = 0; e.target.textContent = 'Restart from the bottom'; }, 3000); return; } g.restart(); g.back = 'spill'; resume(); g.intro(); };
   $('igjen').onclick = () => { g.restart(); g.mode = 'spill'; document.body.dataset.mode = 'spill'; g.playing = true; g.nar.say('Again, then. This time you know who you are climbing to.'); };
   const bind = (id, k, get, put) => { const el = $(id); put(el, g.opt[k]); el.oninput = () => { g.opt[k] = get(el); g.applyOpt(); g.save(); }; }, num = [(e) => +e.value, (e, v) => { e.value = v; }], chk = [(e) => e.checked, (e, v) => { e.checked = v; }], str = [(e) => e.value, (e, v) => { e.value = v; }];
-  bind('vol', 'vol', ...num); bind('mus', 'music', ...num); bind('fort', 'voice', ...chk); bind('rist', 'shake', ...chk); bind('tidt', 'timer', ...chk); $('fullt').onclick = full;
+  bind('vol', 'vol', ...num); bind('mus', 'music', ...num); bind('fort', 'voice', ...chk); bind('rist', 'shake', ...chk); bind('tidt', 'timer', ...chk); $('fullt').onclick = () => { full(); $('fortsett').focus(); }; $('fullt0').onclick = () => { full(); $('start').focus(); }; // så Enter fortsatt starter
+  const visFull = () => { const paa = !!document.fullscreenElement; $('fullt').textContent = $('fullt0').lastElementChild.textContent = paa ? 'Exit fullscreen' : 'Fullscreen'; };
+  $('fullt').hidden = $('fullt0').hidden = !document.fullscreenEnabled; document.addEventListener('fullscreenchange', visFull); visFull();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches && !store.get().opt) { g.opt.shake = false; $('rist').checked = false; }
   // Opplæringen kan skrus av og på fra forsida og fra pausen. Skrur du den på igjen, begynner den forfra
   const tut = (e) => { g.opt.tut = e.target.checked; g.opt.tutValgt = true; g.bryter(); if (g.opt.tut) g.glemLaer(); g.save(); };
