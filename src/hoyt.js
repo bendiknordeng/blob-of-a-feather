@@ -38,7 +38,7 @@ export function hoyt({ L, box, poly, ball, peg, spool, knapp, feather, lamp, por
   boble(1.4, 172.0); kaktus(2.4, 175.4); kaktus(-1.6, 177.6, { dx: 5.4, period: 5 });
   box(8.2, 178.8, 2.6, 0.5, 'stein', 'emalje');
   // Gåte: spalten i glasset er for smal for en hel boble. Halve deg får en liten en
-  boble(4.8, 181.0); box(-8.1, 184.3, 9.0, 0.35, 'blank', 'glass'); box(5.05, 184.3, 15.1, 0.35, 'blank', 'glass'); kaktus(0.4, 181.0, { dy: 2.6, period: 3.6 });
+  boble(4.8, 181.0); box(-8.1, 184.3, 9.0, 0.35, 'blank', 'glass', { topp: true }); box(5.05, 184.3, 15.1, 0.35, 'blank', 'glass', { topp: true }); kaktus(0.4, 181.0, { dy: 2.6, period: 3.6 });
   box(-8.4, 186.6, 2.0, 0.5, 'stein', 'emalje');
   boble(-5.0, 187.4); kaktus(-1.4, 187.2, { dy: 1.9, period: 3.2 });
   // Hemmelig 7: luftpost
@@ -68,7 +68,7 @@ export function hoyt({ L, box, poly, ball, peg, spool, knapp, feather, lamp, por
   box(-2.4, 221.6, 2.2, 0.5, 'kork', 'papp');
   bilder.push({ id: 'nokkel', navn: 'The Key', stjerner: [stjerne(1.8, 223.6), stjerne(5.4, 225.0), stjerne(9.0, 225.4)], tid: 12, hold: 12, linjer: [[1.8, 223.6], [5.4, 225.0], [9.0, 225.4], [9.6, 224.5], [8.8, 224.0], [8.2, 224.7], [9.0, 225.4]] });
   box(10.2, 227.0, 1.8, 0.5, 'kork', 'papp');
-  box(-4.3, 230.2, 16.6, 0.4, 'blank', 'hvelv'); box(10.1, 230.2, 5.0, 0.4, 'blank', 'hvelv'); box(5.8, 230.15, 3.6, 0.28, 'tre', 'luke', { knapp: 'nokkel', luke: true });
+  box(-4.3, 230.2, 16.6, 0.4, 'blank', 'hvelv', { topp: true }); box(10.1, 230.2, 5.0, 0.4, 'blank', 'hvelv', { topp: true }); box(5.8, 230.15, 3.6, 0.28, 'tre', 'luke', { knapp: 'nokkel', luke: true });
   box(8.4, 217.4, 1.6, 0.6, 'gummi', 'sky');
   // Hemmelig 8: et lite, sort hull
   box(-9.9, 221.0, 1.3, 0.5, 'kork', 'papp'); const hull = []; for (let i = 0; i <= 30; i++) { const a = (i / 30) * 12.6, r = 0.9 * (1 - i / 30); hull.push([-10.6 + Math.cos(a) * r, 222.4 + Math.sin(a) * r]); }

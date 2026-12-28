@@ -269,10 +269,11 @@ class Game {
   follow(dt) {
     const s = this.sim, sp = Math.hypot(s.p.vx, s.p.vy); let mg = 0, w = 0;
     for (const m of s.magnets) { const o = s.magPos(m), d = Math.hypot(o.x - s.cx, o.y - s.cy); if (d < 11 && s.magnetState(m)) mg = Math.max(mg, 1 - d / 11); if (m.gun) { const st = s.magnetState(m); if (st && !m.was && d < 12) this.snd.gun(); m.was = st; } }
-    this.gust = [0, 0]; for (const q of s.winds) if (s.cy > q.y0 - 3 && s.cy < q.y1 + 3) { const g = s.windState(q); w = Math.max(w, g); this.gust = [q.vx * g, q.vy * g]; }
+    this.gust = [0, 0]; for (const q of s.winds) if (s.cy > q.y0 - 3 && s.cy < q.y1 + 3) { const g = s.windState(q), d = Math.max(0, q.x0 - s.cx, s.cx - q.x1); w = Math.max(w, g * Math.max(0, 1 - d / 6) ** 2 * (q.opp ? 1 : 0.6)); this.gust = [q.vx * g, q.vy * g]; }
     for (const g of s.level.gears) if (g.motion.kind === 'tick') { const n = Math.floor(s.t / g.motion.period); if (n !== g.was) { g.was = n; const d = Math.hypot(g.x - s.cx, g.y - s.cy); if (d < 13 && this.mode !== 'pause') this.snd.tick(1 - d / 13); } }
-    if (s.cy > 84 && s.cy < 170 && Math.random() < dt * 0.35) this.snd.bird(); if (s.cy > 189 && s.cy < 210) { const f = s.felt(s.p, s.t); this.gust = [0, f[1] > 0 ? 5 : -1.5]; }
-    this.snd.update({ dt, speed: sp, wind: s.feather ? 0.3 : w, rain: this.regn || 0, skjerm: clamp(this.klump.par, 0, 1), magnet: mg, pipe: !!s.pipe, held: s.charging, rate: this.rate || 0, stress: this.heat(), zone: this.zoneI, hoyde: this.cut ? 0 : s.cy, feather: s.feather });
+    if (s.cy > 84 && s.cy < 170 && Math.random() < dt * 0.06) this.snd.fjernfugl(); if (s.cy > 189 && s.cy < 210) { const f = s.felt(s.p, s.t); this.gust = [0, f[1] > 0 ? 5 : -1.5]; }
+    this.vind = (this.vind || 0) + ((s.feather ? 0.6 : w) - (this.vind || 0)) * Math.min(1, dt * 1.6); // vinden kommer og går mykt, og høres bare i nærheten
+    this.snd.update({ dt, speed: sp, wind: this.vind, rain: this.regn || 0, skjerm: clamp(this.klump.par, 0, 1), magnet: mg, pipe: !!s.pipe, held: s.charging, rate: this.rate || 0, stress: this.heat(), zone: this.zoneI, hoyde: this.cut ? 0 : s.cy, feather: s.feather });
     for (const b of this.birds) {
       b.t += dt; const d = Math.hypot(b.x - s.cx, b.y - s.cy);
       if (b.st === 'sitt' && d < 2.0) { b.st = 'fly'; b.t = 0; b.vx = b.x < s.cx ? -3 : 3; b.vy = 4; b.dir = Math.sign(b.vx); if (this.playing) this.snd.bird(); }
@@ -294,7 +295,7 @@ class Game {
       else if (p.kind === 'ballong' && st.gone <= 0) { const k = st.timer / p.life, b = 1 + 0.12 * k + (k > 0.65 ? Math.sin(t * 60) * 0.025 : 0), c = [hex(0xff6a4d), hex(0xffb03b), hex(0x4bb8b0), hex(0xf0567d)][i % 4]; it('ballong', mat(q[0], q[1] + Math.sin(t * 1.1 + i) * 0.00, 0, Math.sin(t * 0.9 + i) * 0.06 + (s.grip?.peg === i ? 0 : this.gust[0] * -0.02), b), [...c, 1], [0.05 + k * k * 0.7, 0, 0, 1]); }
     });
     // Snellene: spinner når du slynger deg, lyser når du er nær nok til å gripe
-    const reach = !s.grip && !s.sling && !s.sq && !s.pipe ? s.reach() : -1;
+    let reach = -1; if (s.grip) reach = s.bakkesnelle(); else if (!s.sling && !s.sq && !s.pipe) reach = s.reach();
     s.spools.forEach((p, i) => {
       if (!near(p.y, 13) || (this.cut?.t < 19 && p.y > 118)) return; // ballongene er ikke med i filmen
       s.spoolPos(i, s.t, q); this.spin[i] = (this.spin[i] || 0) * Math.exp(-dt * 1.3); this.turn[i] = (this.turn[i] || 0) + this.spin[i] * dt; const mine = s.sling?.id === i, stretch = mine ? s.charge : 0, vri = p.vri = (p.vri || 0) + ((mine && s.sling.ph === 1 ? Math.floor(s.charge * 3 + 1e-6) * 0.7 + s.charge * 0.5 : 0) - (p.vri || 0)) * (1 - Math.exp(-dt * (mine ? 26 : 9))); // snella skrus bakover, hakk for hakk

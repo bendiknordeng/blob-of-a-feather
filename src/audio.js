@@ -187,13 +187,14 @@ export class Sound {
   spytt() { this.tone(80, 0, { type: 'sawtooth', g: 0.22, to: 420, d: 0.16 }); this.hiss(800, 0.35, 0.6, { q: 0.4 }); this.tone(300, 0.1, { g: 0.2, to: 90, d: 0.25 }); }
   klunk() { this.tone(150, 0, { type: 'triangle', g: 0.4, to: 60, d: 0.12 }); this.hiss(500, 0.25, 0.5, { q: 0.6 }); }
   bird() { const n = 2 + Math.floor(Math.random() * 4), f = 2600 + Math.random() * 1400; for (let i = 0; i < n; i++) this.tone(f, i * 0.11, { g: 0.03, to: f * (Math.random() < 0.5 ? 1.35 : 0.75), d: 0.07 }); }
+  fjernfugl() { const f = 1500 + Math.random() * 500; for (let i = 0; i < 2; i++) this.tone(f * (i ? 0.84 : 1), i * 0.24, { g: 0.009, a: 0.04, to: f * (i ? 0.8 : 1.06), d: 0.16, at: 0.1 }); } // langt borte, to myke toner
   blip(i) { this.tone(190 + ((i * 37) % 5) * 16, 0, { type: 'triangle', g: 0.028, d: 0.035 }); }
   best() { this.tone(660, 0, { g: 0.05, d: 0.3, at: 0.2, out: this.mus }); this.tone(990, 0.1, { g: 0.04, d: 0.4, at: 0.3, out: this.mus }); }
   finale() { [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => this.tone(146.8 * 2 ** (s / 12), i * 0.16, { type: 'triangle', g: 0.12, d: 2.2, at: 1.8, out: this.mus })); }
 
   update(s) {
     if (!this.on) return; const c = this.c, n = c.currentTime, set = (g, v, k = 0.06) => g.setTargetAtTime(v, n, k);
-    set(this.wind.g.gain, Math.min(0.5, (s.speed / 34) ** 2 * 0.6) + s.wind * 0.2 + 0.012); set(this.wind.b.frequency, 260 + s.speed * 26 + s.wind * 240);
+    set(this.wind.g.gain, Math.min(0.5, (s.speed / 34) ** 2 * 0.6) + s.wind * 0.085 + 0.012); set(this.wind.b.frequency, 260 + s.speed * 26 + s.wind * 60);
     set(this.rain.g.gain, s.rain * 0.09, 1.2); set(this.duk.g.gain, s.rain * s.skjerm * 0.12, 0.3); set(this.humG.gain, s.magnet * 0.14, 0.04); set(this.rattle.g.gain, s.pipe ? 0.5 : 0, 0.03); if (s.pipe) set(this.rattle.b.frequency, 500 + Math.random() * 1300, 0.01);
     const cr = s.held ? Math.min(1, s.rate / 6) * Math.min(1, s.stress * 1.5) : 0; set(this.creakG.gain, cr * 0.09, 0.02); set(this.creak.frequency, 160 + s.stress * 420 + Math.random() * 40, 0.02);
     set(this.rom.frequency, s.hoyde > 233 ? 1500 : 20000, 0.7); // i rommet er det ingen luft å høre med

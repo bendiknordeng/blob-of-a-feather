@@ -24,16 +24,17 @@ export const oppe = {
     if (this.halvPaa !== on) { this.halvPaa = on; e.classList.toggle('vis', on); }
   },
   // --- Skimmeren ---------------------------------------------------------------------------------------------
-  // Venter en madrass rett under bildet, skinner den svakt opp fra bunnkanten, akkurat der den ligger bortover. Ikke mer: resten finner du ut selv
+  // Venter en madrass (rosa) eller en portal (lilla) under bildet, skinner den svakt opp fra bunnkanten, akkurat der den ligger bortover. Ikke mer: resten finner du ut selv
   finnPute() {
     const s = this.sim, hx = s.cx, hy = s.cy, P = (this.puter ||= s.shapes.filter((q) => q.mat === 'gummi' && !q.motion && q.bb[2] - q.bb[0] > 1));
     const fri = (x, a, b) => { for (let y = a; y < b; y += 0.4) if (s.inside(x, y, 0.15)) return false; return true; }, bort = (x) => { const d = Math.sign(x - hx) || 1; for (let q = hx; (x - q) * d > 0; q += 0.2 * d) if (s.inside(q, hy + 0.3, 0.12)) return false; return true; };
-    let ut = null, best = 9; for (const q of P) { const [a, , b, top] = q.bb, dy = hy - top; if (q.off || dy < 4 || dy > 18) continue; const x = [0.5, 0.35, 0.65, 0.2, 0.8].map((u) => a + (b - a) * u).find((x) => Math.abs(x - hx) < best && fri(x, top + 0.5, hy + 0.3) && bort(x)); if (x !== undefined) { best = Math.abs(x - hx); ut = q; } }
+    const O = s.portals.filter((o) => Math.sin(s.portalAngle(o)) > 0.7).map((o) => ({ bb: [o.x - o.w, 0, o.x + o.w, o.y], portal: true }));
+    let ut = null, best = 14; for (const q of [...P, ...O]) { const [a, , b, top] = q.bb, dy = hy - top; if (q.off || dy < 4 || dy > (q.portal ? 22 : 18)) continue; const x = [0.5, 0.35, 0.65, 0.2, 0.8].map((u) => a + (b - a) * u).find((x) => Math.abs(x - hx) < Math.min(best, q.portal ? 14 : 9) && fri(x, top + 0.5, hy + 0.3) && bort(x)); if (x !== undefined) { best = Math.abs(x - hx); ut = q; } }
     return ut;
   },
   skimmer(dt) {
     const s = this.sim, e = $('skimmer'); this.skT = (this.skT || 0) - dt; if (this.skT <= 0 && s.grip) { this.skT = 0.25; this.pute = this.finnPute(); }
-    const q = this.pute; let on = false; if (q && this.mode === 'spill' && !this.klipp) { const [a, , b, top] = q.bb, [x0] = this.r.project(a, top), [x1, y] = this.r.project(b, top); on = y > 1.01; if (on) { const w = (x1 - x0) * innerWidth; e.style.width = `${w.toFixed(1)}px`; e.style.transform = `translateX(${(x0 * innerWidth).toFixed(1)}px)`; } }
+    const q = this.pute; let on = false; if (q && this.mode === 'spill' && !this.klipp) { const [a, , b, top] = q.bb, [x0] = this.r.project(a, top), [x1, y] = this.r.project(b, top); on = y > 1.01; if (on) { const w = (x1 - x0) * innerWidth; e.style.width = `${w.toFixed(1)}px`; e.classList.toggle('portal', !!q.portal); e.style.transform = `translateX(${(x0 * innerWidth).toFixed(1)}px)`; } }
     if (this.skPaa !== on) { this.skPaa = on; e.classList.toggle('vis', on); }
   },
 

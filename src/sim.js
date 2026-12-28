@@ -24,7 +24,7 @@ export const P = {
   REDD: 0.8, RTID: 0.07, // redning: trykk akkurat idet du treffer bakken, og du får igjen 80 % av fallhøyden. Så mange sekunder for tidlig er lov
   KNUS: 12, // faller du lenger enn dette uten å redde deg, går du i knas og må samle deg
   PEG_D: 0.42,
-  NAA: 4.0, KAST: 34, // hvor langt du kan kaste halve deg, og hvor fort den flyr
+  NAA: 4.0, NAAB: 6.3, KAST: 34, // hvor langt du kan kaste halve deg, det samme når du står støtt på et gulv, og hvor fort den flyr
   SVMIN: 8.5, SVMAX: 13, SLAD: 0.6, SMOM: 0.4, STOPP: 20, SHOLD: 2.4, // slynge: fart ved kort og fullt strekk, ladetid, andel av farten inn du beholder, tak, sekunder du holder
   SVIFTE: 1.2, SEIL: 1.5, SFALL: 1.9, SMAKS: 6.4, SRIV: 16, // svev: sekunder du holder deg flat, fallfart, fart sidelengs, og farten der seilet ikke lar seg åpne
   BLIV: 6.5, BBORTE: 2.2, // boble: sekunder den varer, og til det kommer en ny
@@ -296,15 +296,15 @@ export class Sim {
       if (hit || d >= 0) return;
       this.velAt(s, e.x, e.y, v);
       const vn = (e.vx - v[0]) * nx + (e.vy - v[1]) * ny;
-      const slam = s.m.grip && s.mat !== 'reir' && -vn > P.SLAM;
-      if (s.m.grip && !slam && vn < 0.5 && !(this.lastG === s.id && t - this.lastT < 0.12) && !(s.motion && t - this.friT < 0.14)) { hit = this.hold(e, s, d, nx, ny); return; }
+      const fest = s.m.grip || (s.topp && ny > 0.95), slam = fest && s.mat !== 'reir' && -vn > P.SLAM; // topp: glatt under og på sidene, men et golv å stå på
+      if (fest && !slam && vn < 0.5 && !(this.lastG === s.id && t - this.lastT < 0.12) && !(s.motion && t - this.friT < 0.14)) { hit = this.hold(e, s, d, nx, ny); return; }
       e.x -= nx * d; e.y -= ny * d;
-      if (!s.m.grip && s.mat !== 'gummi' && ny > 0.1 && Math.abs(nx) > 0.1) { e.glid = t; e.gnx = nx; }
+      if (!fest && s.mat !== 'gummi' && ny > 0.1 && Math.abs(nx) > 0.1) { e.glid = t; e.gnx = nx; }
       if (!dry && s.mat === 'gummi') { this.touchT = t; this.tn = [nx, ny]; } // bare trampoliner tilgir et sent trykk. Glatte vegger gir ingenting
       if (vn >= 0) return;
       let r = -vn > 1.5 ? s.m.e : 0;
       let q = null;
-      if (slam) { r = Math.min(0.46, 8 / -vn); e.gummi = true; if (!dry) { q = { T: 0.075, D: 0, slam: true, t0: t, fall: this.top - e.y }; this.events.push({ k: 'klask', v: -vn, x: e.x, y: e.y, nx, ny, mat: s.mat }); } }
+      if (slam) { r = Math.min(0.46, 8 / -vn); e.gummi = true; if (dry) e.klask = ny; else { q = { T: 0.075, D: 0, slam: true, t0: t, fall: this.top - e.y }; this.events.push({ k: 'klask', v: -vn, x: e.x, y: e.y, nx, ny, mat: s.mat }); } }
       else if (s.mat === 'gummi') { // trampolin: jo høyere fall, jo høyere sprett
         const up = ny > 0.25, n = this.pads[s.id] || 0, out = up ? this.fling(-vn, n, e.y) : 7; r = out / -vn; e.gummi = true;
         if (!dry) { this.kicks = this.maxKicks; this.sailT = P.SEIL; e.sail = 0; }
@@ -438,12 +438,18 @@ export class Sim {
     let best = -1, low = 99; const q = [0, 0], p = this.p, x = this.input.x;
     if (!this.noSling && (late || !this.half)) for (let i = 0; i < this.spools.length; i++) {
       if (Math.abs(this.spools[i].y - p.y) > 9 || (i === this.lastSpool && this.t - this.spoolT < 0.4)) continue;
-      this.spoolPos(i, this.t, q); const dx = q[0] - p.x, dy = q[1] - p.y, l = hyp(dx, dy); if (l > P.NAA) continue;
+      this.spoolPos(i, this.t, q); const dx = q[0] - p.x, dy = q[1] - p.y, l = hyp(dx, dy); if (l > (this.grip ? P.NAAB : P.NAA)) continue;
       const score = l - (dx * x) * 0.4; if (score >= low) continue;
       let free = true; for (let k = 0.45; k < l - 0.3 && free; k += 0.22) free = !this.inside(p.x + (dx / l) * k, p.y + (dy / l) * k, 0.16);
       if (free) { low = score; best = i; }
     }
     return best;
+  }
+
+  // Snella du griper når du trykker fra gulvet. Holder du ned, eller retningen vekk fra den, hopper du som vanlig
+  bakkesnelle() {
+    if (this.grip?.kind !== 'surf' || this.golv < 0.5 || this.half || this.knust || this.charging || this.input.y < 0) return -1;
+    const i = this.reach(); if (i < 0) return -1; const q = this.spoolPos(i, this.t, [0, 0]), dx = q[0] - this.p.x; return q[1] < this.p.y + 1 || (this.input.x && this.input.x * dx < -0.2) ? -1 : i;
   }
 
   throwHalf(i) {
@@ -627,7 +633,7 @@ export class Sim {
   trinn(x) {
     const p = this.p, n = this.n, mot = x * n[0] < 0; if (p.y > 189 || Math.abs(n[0]) < 0.7) return 0;
     for (let q = mot ? 0.1 : 0; q <= 1.25; q += 0.1) {
-      let fri = true, golv = false; this.near({ x: p.x - (mot ? n[0] * 0.12 : 0), y: p.y + (mot ? q : -q) }, this.t, 0.03, (s, d, nx, ny) => { if (d < 0.02) fri = false; if (ny > 0.7 && s.m.grip) golv = true; });
+      let fri = true, golv = false; this.near({ x: p.x - (mot ? n[0] * 0.12 : 0), y: p.y + (mot ? q : -q) }, this.t, 0.03, (s, d, nx, ny) => { if (d < 0.02) fri = false; if (ny > 0.7 && (s.m.grip || s.topp)) golv = true; });
       if (mot && fri) return 1; if (!mot && golv) return -1;
     }
     return 0;
@@ -644,11 +650,12 @@ export class Sim {
     const e = { x: p.x + tx * v * h, y: p.y + ty * v * h };
     let best = null, wall = false;
     this.near(e, this.t, 0.08, (s, d, nx, ny) => {
-      if (!s.m.grip) { if (d < -0.002 && s.mat !== 'gummi') wall = true; if (d < -0.002 && s.mat === 'gummi') wall = true; return; }
+      if (!s.m.grip && !(s.topp && ny > 0.95)) { if (d < -0.002 && s.topp && s.id === this.grip.shape) return; if (d < -0.002 && s.mat !== 'gummi') wall = true; if (d < -0.002 && s.mat === 'gummi') wall = true; return; }
       // dytter vi inn i en ny flate, klatrer vi over på den
       const sc = d - (s.id === this.grip.shape ? 0.004 : 0);
       if (!best || sc < best.sc) best = { s, d, nx, ny, sc };
     });
+    if (!wall && !best && this.input.x && Math.abs(p.x) < 12 && this.shapes[this.grip.shape].topp) { this.letGo('slapp'); p.vx = tx * v; return 0; } // ut over en glatt kant er det ingenting å holde i
     if (wall || !best) return 0;
     this.grip = this.hold(e, best.s, best.d, best.nx, best.ny); this.anchor();
     return v;
@@ -673,7 +680,9 @@ export class Sim {
     else if (this.sling) this.stepSling(h);
     else if (this.grip) {
       this.anchor(); if (inp.jump || this.knust) this.rt = 0;
-      if (this.knust) this.stepKnust(h, press);
+      const snelle = press ? this.bakkesnelle() : -1;
+      if (snelle >= 0) { if (this.shapes[this.grip.shape].motion) this.friT = this.t; this.letGo('kast'); p.vx = 0; p.vy = 3; this.throwHalf(snelle); }
+      else if (this.knust) this.stepKnust(h, press);
       else if (inp.jump) {
         if (!this.charging) { this.charging = true; this.charge = 0; this.ang = this.legal(this.startAngle()); }
         else {
