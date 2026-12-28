@@ -1,0 +1,37 @@
+name: I fell
+description: For the record. Nothing will be done about it.
+title: "I fell from "
+body:
+  - type: input
+    id: height
+    attributes:
+      label: From how high?
+      placeholder: 211 m
+    validations:
+      required: true
+  - type: dropdown
+    id: blame
+    attributes:
+      label: Whose fault was it?
+      options:
+        - The goose
+        - The magnet
+        - The mattress was not where I left it
+        - The other half of me
+        - Someone spoke to me
+        - The light looked friendly
+        - Mine (rare)
+    validations:
+      required: true
+  - type: textarea
+    id: words
+    attributes:
+      label: Last words
+      placeholder: "I can make that."
+  - type: checkboxes
+    id: again
+    attributes:
+      label: Are you going to climb again?
+      options:
+        - label: "Yes"
+          required: true

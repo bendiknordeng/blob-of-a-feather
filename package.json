@@ -1,0 +1,11 @@
+{
+  "name": "blob-of-a-feather",
+  "version": "1.0.0",
+  "description": "A climbing game about a blob that thinks it is a bird. WebGPU, no dependencies.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "climb": "node tools/klatrer.mjs soner 60"
+  }
+}

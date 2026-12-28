@@ -1,0 +1,20 @@
+name: An actual bug
+description: The game did something wrong, and it was not gravity.
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what the blob did instead. Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where?
+      placeholder: The Workshop, about 31 m, Easy
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and computer
+      placeholder: Chrome on a Mac
