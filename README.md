@@ -7,6 +7,8 @@
 **A feather fell on you. Its owner lives 254 metres up.**<br>
 **You are a blob. That is not an obstacle.**
 
+### [▶&nbsp; Play it in your browser](https://bendiknordeng.github.io/blob-of-a-feather/)
+
 `12 areas` · `24 lost feathers` · `8 secret shortcuts` · `1 long way down`
 
 </div>
@@ -25,13 +27,13 @@ What follows is a climbing game in the tradition of games that do not love you b
 
 ## Play
 
+**[bendiknordeng.github.io/blob-of-a-feather](https://bendiknordeng.github.io/blob-of-a-feather/)**, in a browser with WebGPU, such as a recent Chrome, Edge or Safari. You need two hands, and someone in the next room who does not mind the noises.
+
+Or run it yourself. There is nothing to install and nothing to build, as long as you have Node:
+
 ```sh
-npm start
+npm start        # http://localhost:5177
 ```
-
-Open <http://localhost:5177> in a browser with WebGPU, such as a recent Chrome, Edge or Safari. That is the whole setup: there is nothing to install and nothing to build.
-
-You need Node, two hands, and someone in the next room who does not mind the noises.
 
 | Mode | What happens when you fall |
 | --- | --- |

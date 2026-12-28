@@ -156,7 +156,7 @@ class Game {
       else if (e.k === 'skutt') this.shake = 0.4;
       else if (e.k === 'knekk') { this.snd.snap(); this.burst(18, e.x, e.y, { v: 5, life: 0.6, c: [1.6, 0.6, 0.2], s: 0.025, t: 3 }); this.nar.once('knekk', 'Rust is just iron that gave up.'); }
       else if (e.k === 'smell') { this.snd.pop(); this.burst(22, e.x, e.y + 1, { v: 5, life: 0.6, c: [1.6, 0.35, 0.4], s: 0.04, t: 5 }); }
-      else if (e.k === 'dun') { this.snd.dun(); this.burst(26, e.x, e.y, { v: 2.6, life: 2.2, c: [1.5, 1.35, 1.1], s: 0.05, t: 5 }); this.nar.dun(s.got.size); this.flash = 0.12; this.hud(true); this.slow = 0.08; this.rumle(0.4, 180); this.ring({ x: e.x, y: e.y, nx: 0, ny: 1 }, 1.4, true); if (s.got.size === 12) this.toast('Twelve feathers: one more hop in the air'); if (s.got.size === this.level.dun.length) this.toast('Every feather. Someone is going to be very happy'); }
+      else if (e.k === 'dun') { this.snd.dun(); this.burst(26, e.x, e.y, { v: 2.6, life: 2.2, c: [1.5, 1.35, 1.1], s: 0.05, t: 5 }); this.burst(22, e.x, e.y, { v: 5.5, life: 0.9, c: [3.2, 2.1, 0.7], s: 0.035, t: 6 }); this.klump.joy = Math.max(this.klump.joy, 1); this.nar.dun(s.got.size); this.flash = 0.12; this.hud(true); this.slow = 0.08; this.rumle(0.4, 180); this.ring({ x: e.x, y: e.y, nx: 0, ny: 1 }, 1.4, true); if (s.got.size === 12) this.toast('Twelve feathers: one more hop in the air'); if (s.got.size === this.level.dun.length) this.toast('Every feather. Someone is going to be very happy'); }
       else if (e.k === 'ror') { this.snd.snap(); this.nar.pipe(); this.pipeFrom = e.y; }
       else if (e.k === 'ut') { this.snd.gun(); this.shake = 0.5; this.burst(26, e.x, e.y, { a: e.a, v: 6, life: 0.9, c: e.id === 'strom' ? [1, 1.6, 3] : [0.4, 0.5, 0.55], s: e.id === 'strom' ? 0.05 : 0.16, t: e.id === 'strom' ? 5 : 4 }); }
       else if (e.k === 'reir') this.nest();
@@ -306,7 +306,14 @@ class Game {
     for (const g of s.gates) { g.k = g.k ?? (g.off ? 0 : 1); g.k += ((g.off ? 0 : 1) - g.k) * (1 - Math.exp(-dt * 7)); if (g.k > 0.01 && near(g.top, 14)) for (const sd of [-1, 1]) it('port' + g.gate, mat(sd * 11.4 * (1 - g.k), g.top, 0, 0, sd, 1, 1)); }
     this.pressa(it, near, t);
     this.level.magnets.forEach((q) => { if (!near(q.y)) return; const m = q.motion ? { ...q, ...s.magPos(q) } : q; if (q.kran) it('katt', mat(m.x, 32.55, 0)); const st = s.magnetState(m), cyc = (m.cycle || [[1, 1]]).reduce((a, c) => a + c[1], 0), ph = (s.t + (m.phase || 0)) % cyc, ch = m.gun ? clamp((ph - cyc + 0.9) / 0.9, 0, 1) : 0; it('magnet', mat(m.x, m.y, 0)); const on = st !== 0; it('magnetring', mat(m.x, m.y, 0, 0, on ? 1.05 + Math.sin(t * 40) * 0.03 : 1), m.gun ? [1, 0.12, 0.25, 1] : m.naar ? [0.6, 0.45, 1, 1] : [1, 0.5, 0.12, 1], [on ? 6 : ch * 3 * (0.5 + 0.5 * Math.sin(t * 40)) - 0.75, 0, 0, 1]); });
-    for (const d of this.level.dun) if (!s.got.has(d.id) && near(d.y)) it('dun', mat(d.x, d.y + Math.sin(t * 1.4 + d.id) * 0.12, 0, 0.6 + Math.sin(t * 0.8 + d.id) * 0.3, 0.85, 0.85, 0.85, t * 0.9), [1.1, 1.05, 0.95, 1], [0.35, 0, 0, 1]);
+    // Dunfjærene gløder, drysser litt gull og lener seg mot deg når du kommer nær
+    this.dunlys = []; for (const d of this.level.dun) if (!s.got.has(d.id) && near(d.y)) {
+      const dx = s.cx - d.x, dy = s.cy - d.y, l = Math.hypot(dx, dy) || 1, n = clamp(1 - (l - 0.8) / 4.2, 0, 1), k = n * n * (3 - 2 * n), puls = 0.5 + 0.5 * Math.sin(t * 2.1 + d.id), z = 1.08 + 0.05 * puls + 0.16 * k;
+      const x = d.x + (dx / l) * 0.3 * k, y = d.y + (dy / l) * 0.3 * k + Math.sin(t * 1.4 + d.id) * 0.12;
+      it('dun', mat(x, y, 0, 0.6 + Math.sin(t * 0.8 + d.id) * 0.3, z, z, z, t * 0.9 + (d.snurr = (d.snurr || 0) + dt * 3.2 * k)), [1.3, 0.98, 0.5, 1], [0.42 + 0.14 * puls + 0.2 * k, 0, 0, 1]);
+      this.dunlys.push({ l, x, y, z: -0.55, R: 3.6 + 0.8 * k, c: [2.6, 1.75, 0.7].map((v) => v * (0.75 + 0.2 * puls + 0.55 * k)), halo: 0.95 + 0.4 * k });
+      if (this.mode !== 'pause' && Math.random() < dt * (2.2 + 7 * k)) this.burst(1, x + (Math.random() - 0.5) * 0.7, y + (Math.random() - 0.5) * 0.7, { a: 1.57, sp: 1.2, v: 0.5, life: 1.3, c: [2.6, 1.8, 0.7], s: 0.022, t: 5 });
+    }
     if (this.cut) this.drawIntro(it); this.drawFriend(it, near, t); this.drawOppe(it, near, t, dt); this.drawFisk(it, near, t);
     if (near(6, 14)) { const fl = this.neon = Math.sin(t * 1.3) > -0.93 || Math.sin(t * 57) > 0 ? 1 : 0.25; this.skilt(it, fl); }
     for (const b of this.birds) if (near(b.y)) this.bird(it, b.x, b.y, 0.05, b.dir, b.st === 'fly' ? t * 19 + b.ph : null);
@@ -342,6 +349,7 @@ class Game {
     const lamps = [...this.level.lamps].map((l) => ({ ...l, d: Math.abs(l.y - y0), c: l.neon ? l.c.map((v) => v * (this.neon ?? 1)) : l.c.map((v) => v * (1 - 0.6 * this.dawn)) })).filter((l) => l.d < 17).sort((a, b) => a.d - b.d).slice(0, 7);
     for (const m of this.level.magnets) if (s.magnetState(m) && near(m.y, 14)) lamps.push({ x: s.magPos(m).x, y: m.y, z: 0.9, R: 6, c: m.gun ? [4, 0.4, 0.9] : [3, 1.3, 0.3], halo: 1.2 });
     
+    if (this.dunlys?.length) lamps.splice(5, 0, ...this.dunlys.sort((a, b) => a.l - b.l).slice(0, 3)); // bare plass til ti lamper, så de nærmeste fjærene går foran de fjerneste lyktene
     if (this.spent > 0.02) { const L = this.spent; lamps.unshift({ x: this.klump.mid[0], y: this.klump.mid[1] + 0.15, z: -0.75, R: 6.5, c: [3.2 * L, 2.9 * L, 0.7 * L], halo: 0 }); } // lyset i magen treffer det som er rundt
     this.r.render({ sunDir: e.dir, sun: e.sun, amb: e.amb, ambLow: e.low, fog: e.fog, fogD: e.fogD, zenith: e.z, horizon: e.ho, clouds: e.cl, stars: e.st, disc: e.di, morning: e.di, lamps, look: this.klump.gaze, spring: [this.klump.mid[0], this.klump.mid[1], this.hot, this.klump.rip], post: [e.ex, 0.75, this.flash, 0.028], wind: s.feather ? [0.6, 0.4] : this.gust, particle: this.cut ? [e.pt[0], e.pt[1] * 0.25] : e.pt, particleCol: e.pc }, items, [geo, this.klump.geo], t, Math.max(dt, 0.0001));
   }
