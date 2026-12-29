@@ -1,4 +1,5 @@
 // Det regisserte: åpningsfilmen, demonstrasjonen av delingen og slutten i reiret. Blandes inn i Game.
+import { Y } from './hoyde.js';
 import { mat } from './geo.js';
 import { tegnFugl, tegnLos, ryker } from './fugl.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), L3 = (a, b, k) => a + (b - a) * k;
@@ -25,19 +26,19 @@ export const film = {
   fallen(t) {
     const E = this.level.end, s = this.sim, lov = (u, x, y, v, A, w, f = 0) => { const p = u * w + f; return [x + A * Math.sin(p), y - v * u + 0.3 * A * Math.sin(p) ** 2, 0.62 * Math.sin(p), 0.45 * Math.sin(p * 0.5)]; };
     if (t < KLIPP[2]) { const u = t - 13.7, k = clamp(u / 0.7, 0, 1), e = k * k * (3 - 2 * k), q = lov(u, E.x + 0.95 + 0.25 * u, E.y - 0.2, 0.5, 0.42 * e, 2.1, -1.2); return [E.x + 0.45 + (q[0] - E.x - 0.45) * e, E.y - 0.38 + (q[1] - E.y + 0.38) * e, q[2] * e + 0.3 * (1 - e), q[3] * e]; }
-    if (t < KLIPP[3]) return lov(t - KLIPP[2], 0.2, 238.3, 1.35, 0.85, 2.0, 0.4);
-    if (t < KLIPP[4]) return lov(t - KLIPP[3], 0.6, 163.2, 1.35, 0.8, 2.0, 2.2);
+    if (t < KLIPP[3]) return lov(t - KLIPP[2], 0.2, Y(238.3), 1.35, 0.85, 2.0, 0.4);
+    if (t < KLIPP[4]) return lov(t - KLIPP[3], 0.6, Y(163.2), 1.35, 0.8, 2.0, 2.2);
     if (t < KLIPP[5]) return lov(t - KLIPP[4], -6.6, 8.6, 1.35, 0.8, 2.0, 4.0);
     const v = clamp((t - KLIPP[5]) / (26.1 - KLIPP[5]), 0, 1), f = (1 - v) ** 0.8, ey = s.cy + 0.5, p = v * 7.2 + 0.5, q = f * 0.75; return [s.cx + q * Math.sin(p), ey + (3.3 - ey) * (1 - v) ** 1.25 + 0.25 * q * Math.sin(p) ** 2, 0.62 * Math.sin(p) * f, 0.45 * Math.sin(p * 0.5) * f];
   },
   // Den minste i lufta: hvert tap gir et rykk nedover og et ras i vingene
-  heltPos(t) { const q = t - 5.4; let y = 131.2 + 0.16 * Math.sin(q * 1.9), roll = 0.1 * Math.sin(q * 1.3), n = 0; for (const [i, a] of TAP.entries()) if (t > a) { const u = t - a, e = Math.exp(-u * 3); y -= 0.2 * u * 5 * e; roll += (i % 2 ? 1 : -1) * 0.6 * e * Math.sin(u * 11); n++; } y -= 0.28 * Math.max(0, t - 8.6) ** 2; return { x: 20 + q * 2.4, y, z: 0, roll, n }; },
+  heltPos(t) { const q = t - 5.4; let y = Y(131.2) + 0.16 * Math.sin(q * 1.9), roll = 0.1 * Math.sin(q * 1.3), n = 0; for (const [i, a] of TAP.entries()) if (t > a) { const u = t - a, e = Math.exp(-u * 3); y -= 0.2 * u * 5 * e; roll += (i % 2 ? 1 : -1) * 0.6 * e * Math.sin(u * 11); n++; } y -= 0.28 * Math.max(0, t - 8.6) ** 2; return { x: 20 + q * 2.4, y, z: 0, roll, n }; },
   introCam() {
     const t = this.cut.t, c = this.cam, E = this.level.end, s = this.sim, asp = this.r.canvas.clientWidth / Math.max(1, this.r.canvas.clientHeight), W = clamp(1.5 / asp, 1, 1.9), sm = (a, b) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }, L = (p, q, k) => p + (q - p) * k; let x, y, d;
     if (t < 5.4) { const k = sm(2.2, 5.4); x = E.x + 0.25 + 0.9 * k; y = E.y + 0.05 + 0.75 * k; d = 7.4 + 2.4 * k - 0.12 * Math.min(t, 2.2); }
-    else if (t < 10.8) { const h = this.heltPos(t); x = h.x + 0.45 - 0.25 * sm(8, 10.8); y = 131.15 + (h.y - 131.15) * 0.45; d = 4.9 - 0.9 * sm(5.4, 9); }
+    else if (t < 10.8) { const h = this.heltPos(t); x = h.x + 0.45 - 0.25 * sm(8, 10.8); y = Y(131.15) + (h.y - Y(131.15)) * 0.45; d = 4.9 - 0.9 * sm(5.4, 9); }
     else if (t < KLIPP[2]) { const k = sm(14.0, 15.8); x = E.x + 0.55 + 0.35 * k; y = E.y + 0.05 - 0.55 * k; d = 5.6 - 0.6 * sm(10.8, 14.6) + 0.5 * k; }
-    else if (t < KLIPP[5]) { const i = t < KLIPP[3] ? 2 : t < KLIPP[4] ? 3 : 4, u = t - KLIPP[i], [cx, cy, cd] = [[0.4, 238.1, 9.4], [0.8, 162.6, 8.8], [-7.0, 7.7, 9.6]][i - 2]; x = cx + 0.12 * u; y = cy - (i === 4 ? 0.8 : 1.2) * u; d = cd - 0.22 * u; }
+    else if (t < KLIPP[5]) { const i = t < KLIPP[3] ? 2 : t < KLIPP[4] ? 3 : 4, u = t - KLIPP[i], [cx, cy, cd] = [[0.4, Y(238.1), 9.4], [0.8, Y(162.6), 8.8], [-7.0, 7.7, 9.6]][i - 2]; x = cx + 0.12 * u; y = cy - (i === 4 ? 0.8 : 1.2) * u; d = cd - 0.22 * u; }
     else { const g = sm(KLIPP[5], 26.0), h = sm(30.7, 34.3); x = L(s.cx + 0.15, s.cx * 0.82, h); y = L(1.9 - 0.95 * g, 3.4, h); d = L(6.4 - 1.4 * g - 0.3 * sm(26, 28), 20, h); }
     c.x = c.bx = x; c.y = c.by = y; c.dist = d * W; c.ox = Math.sin(t * 0.3) * 0.25; c.oy = 0.25; c.roll = 0; this.titleK = 0; this.shake = 0; this.flash *= 0.94; this.dawn = 0; this.z = 0;
     let sl = 0; for (const q of KLIPP) sl = Math.max(sl, 1 - Math.abs(t - q) / 0.24); this.slor(clamp(sl * 1.25, 0, 1));
@@ -85,11 +86,11 @@ export const film = {
   // Veien ned. Få fjær: den slår, hoster og mister taket. Alle: den har aldri fløyet så godt
   flukt(dt) {
     const s = this.sim, G = s.grad, y = s.cy, ft = s.featherT, L = [
-      [[2.9, 'It is trying.'], [200, 'It would like you to know that you are heavy.'], [140, 'It has asked twice if you are nearly there.'], [82, 'That was a wing cramp. It has only the one feather to blame.'], [30, 'The ground. It has missed the ground.']],
-      [[2.4, 'It is going fine. Do not look down. It is.'], [185, 'There is a system to this. It is not a good system.'], [112, 'Left is mostly optional.'], [30, 'Nearly there. Bend whatever you have instead of knees.']],
-      [[2.6, 'There. Two wings, one blob.'], [172, 'You spent a long time on this bit. It is gone already.'], [84, 'The others have seen you.']],
-      [[2.6, 'It had forgotten how quiet it is up here.'], [172, 'Everything you fought your way up, all at once.'], [112, 'The flock has turned round.'], [55, 'It is showing off now. Let it.']],
-      [[5.4, 'Once around the moon. It has wanted to do that for years.'], [190, 'All of this, you climbed.'], [130, 'They all came back. Every one of them.'], [60, 'It is not carrying you. You are flying together.']]][G];
+      [[2.9, 'It is trying.'], [Y(200), 'It would like you to know that you are heavy.'], [Y(140), 'It has asked twice if you are nearly there.'], [Y(82), 'That was a wing cramp. It has only the one feather to blame.'], [Y(30), 'The ground. It has missed the ground.']],
+      [[2.4, 'It is going fine. Do not look down. It is.'], [Y(185), 'There is a system to this. It is not a good system.'], [Y(112), 'Left is mostly optional.'], [Y(30), 'Nearly there. Bend whatever you have instead of knees.']],
+      [[2.6, 'There. Two wings, one blob.'], [Y(172), 'You spent a long time on this bit. It is gone already.'], [Y(84), 'The others have seen you.']],
+      [[2.6, 'It had forgotten how quiet it is up here.'], [Y(172), 'Everything you fought your way up, all at once.'], [Y(112), 'The flock has turned round.'], [Y(55), 'It is showing off now. Let it.']],
+      [[5.4, 'Once around the moon. It has wanted to do that for years.'], [Y(190), 'All of this, you climbed.'], [Y(130), 'They all came back. Every one of them.'], [Y(60), 'It is not carrying you. You are flying together.']]][G];
     const l = L[this.linjer]; if (l && (this.linjer === 0 ? ft > l[0] : y < l[0])) { this.linjer++; this.nar.tell(l[1], 3.6); }
     this.vs = (this.vs || 0) - dt; if (ft > [2.7, 1.5, 0.7, 0, 0][G] && this.vs < 0) { this.vs = [0.16, 0.24, 0.5, 0.75, 0.9][G]; this.snd.hiss(620 - 60 * G, 0.12, 0.14, { q: 0.7 }); }
     if (s.napp > 0.6 && !this.nappet) { this.nappet = true; this.snd.nei(1.2); this.klump.hit(6, 0, -1); this.burst(4, s.cx, s.cy + 0.6, { v: 2, life: 1.6, c: [1.2, 1.1, 1], s: 0.03, t: 5 }); } if (!(s.napp > 0.2)) this.nappet = false;

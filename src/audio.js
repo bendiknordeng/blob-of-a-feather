@@ -22,12 +22,15 @@ export class Sound {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const c = (this.c = new AC()); this.on = true;
     this.master = c.createGain(); this.master.gain.value = this.vol;
-    const cmp = c.createDynamicsCompressor(); cmp.threshold.value = -14; cmp.ratio.value = 5; this.rom = c.createBiquadFilter(); this.rom.type = 'lowpass'; this.rom.frequency.value = 20000; this.rom.Q.value = 0.3; this.master.connect(cmp).connect(this.rom).connect(c.destination);
+    const cmp = c.createDynamicsCompressor(); cmp.threshold.value = -14; cmp.ratio.value = 5; this.master.connect(cmp).connect(c.destination);
     const len = c.sampleRate * 3.2, ir = c.createBuffer(2, len, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < len; i++) { lp += ((Math.random() * 2 - 1) - lp) * (0.5 - 0.4 * (i / len)); d[i] = lp * Math.pow(1 - i / len, 2.8); } }
     const rv = c.createConvolver(); rv.buffer = ir; this.rev = c.createGain(); this.rev.gain.value = 0.55; this.rev.connect(rv).connect(this.master);
     this.ui = c.createGain(); this.ui.gain.value = this.vol; this.ui.connect(cmp);
     this.fx = c.createGain(); this.fx.connect(this.master); const fs = c.createGain(); fs.gain.value = 0.22; this.fx.connect(fs).connect(this.rev);
+    // Verdensrommet: ikke dempet, men uendelig. Alt du gjør, kommer tilbake lysere og svakere, to ganger på hver side
+    this.ekko = c.createGain(); this.ekko.gain.value = 0; this.fx.connect(this.ekko); { const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 520; this.ekko.connect(hp); let inn = hp; for (const [T, side] of [[0.31, -0.75], [0.47, 0.75]]) { const d = c.createDelay(1), fb = c.createGain(), pan = c.createStereoPanner(); d.delayTime.value = T; fb.gain.value = 0.42; pan.pan.value = side; inn.connect(d); d.connect(fb).connect(d); d.connect(pan).connect(this.master); pan.connect(this.rev); } }
+    this.glass = [[523.3, 0.07], [784.9, 0.051], [1174.7, 0.083]].map(([f, r]) => { const o = c.createOscillator(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); o.frequency.value = f; g.gain.value = 0; l.frequency.value = r; lg.gain.value = 0; l.connect(lg).connect(g.gain); o.connect(g).connect(this.rev); o.start(); l.start(); return { g, lg }; });
     this.mus = c.createGain(); this.mus.gain.value = this.music * 0.5; this.mus.connect(this.master); this.mus.connect(this.rev);
     const nb = (this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     // vedvarende lag
@@ -60,7 +63,7 @@ export class Sound {
   pause(on) { this.paus = on; if (on) this.neon(true); this.setVol(this.vol); if (!on) this.c?.resume(); }
   klikk(l, d, o) { if (this.on) l.forEach((f, i) => this.tone(f, i * d, { type: 'triangle', g: 0.15, d: 0.13, at: 0.4, out: this.ui, ...o })); }
   brum(t = 0) { for (const q of [0, 0.06, 0.15]) this.tone(118, t + q, { type: 'sawtooth', g: 0.08, d: 0.035, out: this.ui }); this.tone(236, t + 0.19, { type: 'square', g: 0.018, d: 0.35, at: 0.3, out: this.ui }); }
-  valg(k) { if (!this.on) return; const U = { lett: [523, 659, 784], hard: [196, 185, 131], paa: [440, 660], av: [440, 262] }[k]; if (k !== 'av') this.brum(); this.klikk(U, k === 'hard' ? 0.1 : 0.065, k === 'hard' ? { type: 'sawtooth', g: 0.075, d: 0.3 } : {}); }
+  valg(k) { if (!this.on) return; const U = { lett: [330, 294, 247], hard: [196, 185, 131], paa: [440, 660], av: [440, 262] }[k]; if (k !== 'av') this.brum(); this.klikk(U, k === 'hard' ? 0.1 : 0.065, k === 'hard' ? { type: 'sawtooth', g: 0.075, d: 0.3 } : {}); }
   skyv(v) { const n = Math.round(v * 20); if (n !== this.hakk) { this.hakk = n; this.klikk([280 * 2 ** (v * 1.6)], 0, { d: 0.05, g: 0.18 }); } }
   streif() { if (this.on && this.c.state === 'running') this.klikk([1250], 0, { g: 0.03, d: 0.02 }); }
   trykk() { this.brum(); this.klikk([262, 392, 523, 784], 0.055, { g: 0.13, d: 0.3 }); }
@@ -163,6 +166,10 @@ export class Sound {
       () => { this.tone(46, 0, { g: 0.4, to: 92, d: 2.2, a: 0.3 }); for (const t of [0.3, 0.6, 0.9, 1.5]) this.tone(1240, t, { g: 0.06, d: 0.12 }); N([0, 7, 14, 21], 0.3, 0.5, { type: 'sine', d: 1.8, at: 0.8 }); }, // dypt nede, og et pip fra en satellitt
     ][i]?.();
   }
+  // Magneten slipper ikke: stål som strammer seg, og smeller tilbake
+  knirk() { this.tone(210, 0, { type: 'sawtooth', g: 0.05, to: 330, d: 0.22 }); this.tone(160, 0.2, { type: 'sawtooth', g: 0.06, to: 270, d: 0.2 }); }
+  brast() { for (const [t, f] of [[0, 900], [0.05, 1500], [0.11, 700], [0.2, 1100]]) this.hiss(f, 0.08, 0.5, { q: 0.8, t }); this.tone(150, 0, { type: 'square', g: 0.12, to: 50, d: 0.16 }); }
+  fast() { this.tone(62, 0, { type: 'sawtooth', g: 0.2, to: 88, d: 0.12 }); this.tone(1240, 0.1, { type: 'triangle', g: 0.1, to: 1180, d: 0.22 }); this.hiss(2100, 0.07, 0.3, { q: 1.4, t: 0.1 }); }
   // Et neonrør som tennes
   neon() { if (this.on) { this.brum(0.25); this.klikk([330, 247], 0.09, { g: 0.1 }); } }
   // Strømmen løper langs kabelen, og er framme
@@ -197,7 +204,8 @@ export class Sound {
     set(this.wind.g.gain, Math.min(0.5, (s.speed / 34) ** 2 * 0.6) + s.wind * 0.085 + 0.012); set(this.wind.b.frequency, 260 + s.speed * 26 + s.wind * 60);
     set(this.rain.g.gain, s.rain * 0.09, 1.2); set(this.duk.g.gain, s.rain * s.skjerm * 0.12, 0.3); set(this.humG.gain, s.magnet * 0.14, 0.04); set(this.rattle.g.gain, s.pipe ? 0.5 : 0, 0.03); if (s.pipe) set(this.rattle.b.frequency, 500 + Math.random() * 1300, 0.01);
     const cr = s.held ? Math.min(1, s.rate / 6) * Math.min(1, s.stress * 1.5) : 0; set(this.creakG.gain, cr * 0.09, 0.02); set(this.creak.frequency, 160 + s.stress * 420 + Math.random() * 40, 0.02);
-    set(this.rom.frequency, s.hoyde > 233 ? 1500 : 20000, 0.7); // i rommet er det ingen luft å høre med
+    const R = s.rom || 0; set(this.ekko.gain, 0.5 * R, 1); this.glass.forEach((q, i) => { const a = 0.012 * R * [1, 0.7, 0.4][i]; set(q.g.gain, a, 2); set(q.lg.gain, a, 2); }); // klangen av ingenting
+    if (R > 0.3 && Math.random() < s.dt * 0.35 * R) { const f = 1046 * 2 ** ([0, 2, 7, 9, 14][Math.floor(Math.random() * 5)] / 12); this.tone(f, 0, { g: 0.022 * R, a: 0.02, d: 0.5, at: 0.6 }); this.tone(f * 2.76, 0.01, { g: 0.006 * R, d: 0.3 }); }
     // musikk
     this.hush = Math.max(0, this.hush - s.dt); const Z = ZONE_MUSIC[s.feather ? 5 : s.zone], q = this.hush > 0 ? 0 : 1;
     this.pads.forEach((p, i) => { set(p.o.frequency, Z.root * [0.5, 0.75, 1][i], 1.2); set(p.g.gain, 0.055 * Z.pad * q, q ? 2.5 : 0.25); });

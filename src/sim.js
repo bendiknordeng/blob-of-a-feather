@@ -2,7 +2,9 @@
 // Klumpen kolliderer som én liten kule, så hoppene er til å stole på. Den myke kroppen (klump.js)
 // følger etter og er bare til å se på.
 
-export const P = {
+import { Y } from './hoyde.js';
+
+export const P = { RAATE: 0.5,
   H: 1 / 240,
   R: 0.26, // kollisjonsradius
   G: 18,
@@ -74,7 +76,8 @@ export function motionAt(m, t, out) {
 }
 
 // Tyngdekraften slipper gradvis taket over skyene
-const VEKT = [[105.5, 1], [109.5, 0.55], [125, 0.55], [128, 1], [211, 1], [214, 0.62], [230, 0.62], [234, 0.66]];
+const VEKT = [[105.5, 1], [109.5, 0.55], [125, 0.55], [128, 1], [211, 1], [214, 0.62], [230, 0.62], [234, 0.66]].map(([y, k]) => [Y(y), k]);
+const UTE = Y(66), SNU = Y(189), ROM = Y(229);
 export const grav = (y) => { if (y <= VEKT[0][0]) return P.G; for (let i = 1; i < VEKT.length; i++) if (y < VEKT[i][0]) { const [a, p] = VEKT[i - 1], [b, q] = VEKT[i]; return P.G * (p + ((q - p) * (y - a)) / (b - a)); } return P.G * VEKT.at(-1)[1]; };
 
 const _m = { x: 0, y: 0, a: 0 };
@@ -87,7 +90,7 @@ export class Sim {
     this.pegs = level.pegs;
     this.magnets = level.magnets || []; level.shapes.forEach((q, i) => { if (q.mag !== undefined) this.magnets[q.mag].sid = i; });
     this.winds = level.winds || []; this.spools = level.spools || []; this.gates = level.shapes.filter((s) => s.gate !== undefined); this.easy = false;
-    this.buttons = level.buttons || []; this.portals = level.portals || []; this.dev = level.shapes.filter((s) => s.knapp !== undefined || s.takt !== undefined || s.smell); this.stansere = level.shapes.filter((s) => s.stanse !== undefined); this.gun = (level.magnets || []).find((m) => m.gun); this.takt = 0; this.lit = {}; this.half = null; this.passed = new Set(); this.locks = level.shapes.filter((s) => s.luke);
+    this.buttons = level.buttons || []; this.portals = level.portals || []; this.dev = level.shapes.filter((s) => s.knapp !== undefined || s.takt !== undefined || s.smell || s.felle); this.brutt = {}; this.knak = {}; this.stansere = level.shapes.filter((s) => s.stanse !== undefined); this.gun = (level.magnets || []).find((m) => m.gun); this.takt = 0; this.oppned = false; this.lit = {}; this.half = null; this.passed = new Set(); this.locks = level.shapes.filter((s) => s.luke);
     this.snu = level.snu || []; this.planeter = level.shapes.filter((s) => s.planet); this.bobler = level.bobler || []; this.tagger = level.tagger || []; this.bilder = level.bilder || []; this.tent = {}; this.bo = null; this.bobT = this.bobler.map(() => 0); this.rundt = 0; this.antall = 25;
     this.prepare();
     this.pegState = this.pegs.map(() => ({ x: 0, y: 0, vx: 0, vy: 0, timer: 0, gone: 0 }));
@@ -188,7 +191,7 @@ export class Sim {
     this.axis = UP; this.moving = 0; this.press = 0; this.lastS = -9; this.onSecret = null; this.tack = 1; this.pressT = this.prevT = this.soonT = this.flungT = -9; this.top = y; this.used = {}; this.sq = this.knust = null; this.sling = null; this.spoolT = -9; this.lastSpool = -1; this.pads = {}; this.padTop = -99; this.ports();
     this.pipe = null; this.slukt = false; this.done = false; this.feather = false; this.featherT = 0; this.landed = false;
     this.tent = {}; this.bo = null; this.bobT.fill(0); this.rundt = 0;
-    this.half = null; this.takt = 0; this.lit = {}; this.dh = this.yh = false; this.sailT = P.SEIL; this.p.sail = 0; this.passed.clear(); for (const s of this.locks) s.off = false; for (const s of this.dev) s.off = !this.solid(s);
+    this.half = null; this.takt = 0; this.oppned = false; this.lit = {}; this.brutt = {}; this.knak = {}; this.glimt = {}; this.dh = this.yh = false; this.sailT = P.SEIL; this.p.sail = 0; this.passed.clear(); for (const s of this.locks) s.off = false; for (const s of this.dev) s.off = !this.solid(s);
     this.air = 0; this.still = 0;
     this.shape();
   }
@@ -200,11 +203,11 @@ export class Sim {
       flungT: this.flungT, top: this.top, used: { ...this.used }, sling: this.sling ? { ...this.sling } : null, spoolT: this.spoolT, lastSpool: this.lastSpool, pads: { ...this.pads }, padTop: this.padTop, shut: this.gates.map((g) => !g.off), sq: this.sq ? { ...this.sq } : null, grip: this.grip ? { ...this.grip } : null, pipe: this.pipe ? { ...this.pipe } : null, done: this.done,
       pegs: this.pegState.map((p, i) => [i, { ...p }]).filter((e) => e[1].x || e[1].y || e[1].timer || e[1].gone || e[1].vx || e[1].vy),
       got: [...this.got], found: [...this.found], rekord: this.rekord, tack: this.tack,
-      half: this.half ? { ...this.half, g: { ...this.half.g } } : null, takt: this.takt, lit: { ...this.lit }, sailT: this.sailT, yh: this.yh, dh: this.dh, pressT: this.pressT, prevT: this.prevT, passed: [...this.passed], off: this.dev.map((s) => !!s.off),
+      half: this.half ? { ...this.half, g: { ...this.half.g } } : null, takt: this.takt, oppned: this.oppned, brutt: { ...this.brutt }, knak: { ...this.knak }, lit: { ...this.lit }, sailT: this.sailT, yh: this.yh, dh: this.dh, pressT: this.pressT, prevT: this.prevT, passed: [...this.passed], off: this.dev.map((s) => !!s.off),
     };
   }
 
-  load(s) {
+  load(s) { this.slukt = false;
     for (const k of ['t', 'charge', 'charging', 'ang', 'jh', 'kicks', 'lastG', 'lastT', 'touchT', 'axis', 'air', 'still', 'done']) this[k] = s[k];
     this.tent = { ...s.tent }; this.bo = s.bo ? { ...s.bo } : null; this.bobT = this.bobler.map((_, i) => s.bobT?.[i] || 0);
     this.feather = false; this.n = [...s.n]; this.friT = s.friT ?? -9;
@@ -213,7 +216,7 @@ export class Sim {
     for (const p of this.pegState) { p.x = p.y = p.vx = p.vy = p.timer = p.gone = 0; }
     for (const [i, p] of s.pegs) if (this.pegState[i]) Object.assign(this.pegState[i], p);
     this.got = new Set(s.got); this.found = new Set(s.found); this.rekord = s.rekord ?? s.p?.y ?? 0; this.tack = s.tack ?? 1; this.pressT = this.prevT = this.soonT = -9; this.used = { ...s.used }; this.rt = s.rt || 0; this.top = s.top ?? s.p?.y ?? 0; this.flungT = s.flungT ?? -9; this.sq = s.sq ? { ...s.sq } : null; this.sling = s.sling ? { ...s.sling } : null; this.spoolT = s.spoolT ?? -9; this.lastSpool = s.lastSpool ?? -1; this.pads = { ...s.pads }; this.padTop = s.padTop ?? -99; this.gates.forEach((g, i) => { g.off = !(this.easy && s.shut?.[i]); }); this.press = 0; this.lastS = -9;
-    this.half = s.half ? { ...s.half, g: { ...s.half.g } } : null; this.takt = s.takt || 0; this.lit = { ...s.lit }; this.sailT = s.sailT ?? P.SEIL; this.yh = !!s.yh; this.dh = !!s.dh; this.pressT = s.pressT ?? this.pressT; this.prevT = s.prevT ?? this.prevT; this.passed = new Set(s.passed); for (const q of this.locks) if (q.rist) q.off = !this.easy && this.passed.has(q.id); this.dev.forEach((d, i) => { d.off = s.off ? s.off[i] : !this.solid(d); });
+    this.half = s.half ? { ...s.half, g: { ...s.half.g } } : null; this.takt = s.takt || 0; this.oppned = !!s.oppned; this.glimt = {}; this.brutt = { ...s.brutt }; this.knak = { ...s.knak }; this.lit = { ...s.lit }; this.sailT = s.sailT ?? P.SEIL; this.yh = !!s.yh; this.dh = !!s.dh; this.pressT = s.pressT ?? this.pressT; this.prevT = s.prevT ?? this.prevT; this.passed = new Set(s.passed); for (const q of this.locks) if (q.rist) q.off = !this.easy && this.passed.has(q.id); this.dev.forEach((d, i) => { d.off = s.off ? s.off[i] : !this.solid(d); });
     if (s.mer) for (const k of MER) if (s.mer[k] !== undefined && s.mer[k] !== null) this[k] = s.mer[k];
     this.events.length = 0;
     this.shape();
@@ -227,17 +230,18 @@ export class Sim {
 
   // --- Tyngden ----------------------------------------------------------------------
   // Som regel rett ned. I nordlyset kan den snu, og mellom planetene trekker den nærmeste
-  snudd(q) { return (this.lit[q.knapp] > 0) === q.naar; }
+  // Platene i nordlyset setter retningen for hele området. Den varer til neste plate, eller til du er ute av området
   felt(e, t, out = [0, 0]) {
     const G = grav(e.y); out[0] = 0; out[1] = -G;
-    if (e.y > 189) for (const q of this.snu) if (e.y > q.y0 && e.y < q.y1 && this.snudd(q)) { out[1] = G; return out; }
-    if (e.y > 229) { let best = 0; for (const q of this.planeter) { if (q.trekk !== undefined && !(this.lit[q.trekk] > 0)) continue; this.place(q, t); const dx = q.cx - e.x, dy = q.cy - e.y, d = hyp(dx, dy); if (d > q.r + q.rekk) continue; const k = 15 * (q.r / Math.max(q.r, d)) ** 0.9 * clamp((q.r + q.rekk - d) / 0.8, 0, 1); if (k > best) { best = k; out[0] = (dx / d) * k; out[1] = (dy / d) * k - G * 0.5; } } }
+    if (e.y > SNU) if (this.oppned) for (const q of this.snu) if (e.y > q.y0 && e.y < q.y1) { out[1] = G; return out; }
+    if (e.y > ROM) { let best = 0; for (const q of this.planeter) { if (this.sover(q)) continue; this.place(q, t); const dx = q.cx - e.x, dy = q.cy - e.y, d = hyp(dx, dy); if (d > q.r + q.rekk) continue; const k = 15 * (q.r / Math.max(q.r, d)) ** 0.9 * clamp((q.r + q.rekk - d) / 0.8, 0, 1); if (k > best) { best = k; out[0] = (dx / d) * k; out[1] = (dy / d) * k - G * 0.5; } } }
     return out;
   }
+  sover(q) { return q.trekk !== undefined && this.lit[q.trekk] > 0 === !!q.av; }
   // Hvor mye flaten du sitter på er et golv her: 1 golv, 0 vegg, -1 tak
   get golv() {
     const g = this.grip; if (g?.kind !== 'surf') return this.n[1]; if (this.shapes[g.shape].planet) return 1;
-    if (this.p.y < 189) return this.n[1]; const f = this.felt(this.p, this.t); return f[1] > 0 && !f[0] ? -this.n[1] : this.n[1];
+    if (this.p.y < SNU) return this.n[1]; const f = this.felt(this.p, this.t); return f[1] > 0 && !f[0] ? -this.n[1] : this.n[1];
   }
 
   // --- Kontakt --------------------------------------------------------------------
@@ -266,7 +270,7 @@ export class Sim {
   fly(e, t, h, steer, dry) {
     const F = this.felt(e, t), G = Math.abs(F[1]); let ax = F[0], ay = F[1]; if (steer && t - (e.glid ?? -9) < 0.06 && steer * e.gnx < 0) steer = 0; // på glatte skråninger kan du ikke styre deg oppover
     if (steer) { if (e.vx * steer < (e.sail ? P.SMAKS : P.AIRMAX)) ax += steer * P.AIR; } else if (!F[0]) ax -= e.vx * 0.5;
-    if (this.easy && !this.feather && e.y > 60 && Math.abs(e.x) > 12.3) ax -= Math.sign(e.x) * 220 * (Math.abs(e.x) - 12.3) + e.vx * 6; // Lett: vinden holder deg over portene
+    if (this.easy && !this.feather && e.y > UTE - 6 && Math.abs(e.x) > 12.3) ax -= Math.sign(e.x) * 220 * (Math.abs(e.x) - 12.3) + e.vx * 6; // Lett: vinden holder deg over portene
     if (e.sail && e.vy < -P.SFALL) ay += Math.min(75, G + (-P.SFALL - e.vy) * 14);
     for (const m of this.magnets) {
       const s = this.magnetState(m, t); if (!s || (s > 0 && (this.grip?.shape === m.sid || (this.lastG === m.sid && t - this.lastT < 1.4)))) continue; // den du nettopp slapp, får ikke tak i deg igjen med en gang
@@ -278,10 +282,10 @@ export class Sim {
       if (w.knapp !== undefined && !this.lit[w.knapp]) continue;
       if (e.sail) ay = 5 * (w.vy * clamp((w.y1 - e.y) / 1.6, 0, 1) - e.vy); else ay += 6; // bare den som er flat som et seil, blir med opp
     }
-    e.vx += ax * h; e.vy += ay * h; if (e.vy < -P.FALL) e.vy = -P.FALL; if (e.y > 189 && e.vy > 16) e.vy = 16;
+    e.vx += ax * h; e.vy += ay * h; if (e.vy < -P.FALL) e.vy = -P.FALL; if (e.y > SNU && e.vy > 16) e.vy = 16;
     e.x += e.vx * h; e.y += e.vy * h;
     this.warp(e, t, dry);
-    if (e.y > 67 && Math.abs(e.x) > 11.4) { e.x = Math.sign(e.x) * 11.4; e.vx *= -0.3; }
+    if (e.y > UTE + 1 && Math.abs(e.x) > 11.4) { e.x = Math.sign(e.x) * 11.4; e.vx *= -0.3; }
     const q = [0, 0];
     for (let i = 0; i < this.pegs.length; i++) {
       const g = this.pegs[i];
@@ -296,7 +300,7 @@ export class Sim {
       if (hit || d >= 0) return;
       this.velAt(s, e.x, e.y, v);
       const vn = (e.vx - v[0]) * nx + (e.vy - v[1]) * ny;
-      const fest = s.m.grip || (s.topp && ny > 0.95), slam = fest && s.mat !== 'reir' && -vn > P.SLAM; // topp: glatt under og på sidene, men et golv å stå på
+      const fest = s.m.grip || (s.topp && ny > 0.95), slam = fest && s.mat !== 'reir' && -vn > P.SLAM; if (s.felle && slam && ny > 0.5 && !dry) { this.brast(s.id); s.off = true; e.vy *= 0.7; return; } // topp: glatt under og på sidene, men et golv å stå på
       if (fest && !slam && vn < 0.5 && !(this.lastG === s.id && t - this.lastT < 0.12) && !(s.motion && t - this.friT < 0.14)) { hit = this.hold(e, s, d, nx, ny); return; }
       e.x -= nx * d; e.y -= ny * d;
       if (!fest && s.mat !== 'gummi' && ny > 0.1 && Math.abs(nx) > 0.1) { e.glid = t; e.gnx = nx; }
@@ -346,7 +350,7 @@ export class Sim {
 
   // Samler deg. Et trykk mens du ligger der, og det går fortere
   stepKnust(h, press) {
-    const K = this.knust; this.charging = false; this.tack = 1; if (K.t > 0.4 && (press || (this.input.x && K.t > 0.8)) && K.fart === 1) { K.fart = 1.5; K.t = Math.max(K.t, K.T - 0.95); }
+    const K = this.knust; this.charging = false; this.tack = 1; if (K.presset && !this.shapes[this.grip.shape]?.belte) { K.presset = false; K.T = K.t + 1.2; } if (!K.presset && K.t > 0.4 && (press || (this.input.x && K.t > 0.8)) && K.fart === 1) { K.fart = 1.5; K.t = Math.max(K.t, K.T - 0.95); }
     K.t += h * K.fart; if (K.t < K.T) return; this.knust = null; this.vis.vs += 3; this.events.push({ k: 'samlet', x: this.p.x, y: this.p.y });
   }
 
@@ -533,7 +537,7 @@ export class Sim {
   split() {
     const H = this.half, p = this.p;
     if (H) { if (H.st === 'ute') this.callHalf(); return; }
-    const g = this.grip; if (this.noHalf || !g || this.charging || (g.kind === 'surf' ? (p.y > 189 ? !this.shapes[g.shape].planet && Math.abs(this.n[1]) < 0.3 : this.n[1] < 0.3) : !['spiker', 'ledning', 'gaas'].includes(this.pegs[g.peg].kind))) { this.events.push({ k: 'ikkedel', x: p.x, y: p.y }); return; }
+    const g = this.grip; if (this.noHalf || !g || this.charging || (g.kind === 'surf' ? (p.y > SNU ? !this.shapes[g.shape].planet && Math.abs(this.n[1]) < 0.3 : this.n[1] < 0.3) : !['spiker', 'ledning', 'gaas'].includes(this.pegs[g.peg].kind))) { this.events.push({ k: 'ikkedel', x: p.x, y: p.y }); return; }
     this.half = { st: 'ute', g: { ...g }, x: p.x, y: p.y, nx: this.n[0], ny: this.n[1], t: 0, T: 0, fx: 0, fy: 0 }; this.kicks = 0;
     this.events.push({ k: 'del', x: p.x, y: p.y, nx: this.n[0], ny: this.n[1] });
   }
@@ -545,26 +549,39 @@ export class Sim {
     this.half = null; if (this.inside(p.x, p.y, -0.2)) { let r = false; this.near(p, this.t, 0, (s) => { if (s.rist) r = true; }); if (r) { this.half = H; return; } } // midt i en rist er det ikke plass til hele deg
     if (!this.grip) this.kicks = this.maxKicks; this.events.push({ k: 'hel', x: p.x, y: p.y, air: !this.grip });
   }
-  paaMagnet() { const g = this.grip; return g?.kind === 'surf' && this.magnets.some((m) => m.sid === g.shape && this.magnetState(m) > 0); }
+  paaMagnet() { const g = this.grip; return g?.kind === 'surf' && this.magnets.some((m) => m.sid === g.shape && !m.gun && this.magnetState(m) > 0); }
+  // Så lenge det går strøm i magneten, sitter du fast i den. Bare den som bryter strømmen, kommer løs
+  get fast() { return this.paaMagnet(); }
+  holdt() { this.charging = false; this.charge = 0; this.holdtT = this.t; this.wobble(0.9); this.events.push({ k: 'holdt', x: this.p.x, y: this.p.y, nx: this.n[0], ny: this.n[1] }); }
   // Hvor en magnet henger nå. Den på kranen flytter seg
   magPos(m, t = this.t) { if (!m.motion) return m; motionAt(m.motion, t, _m); return { x: m.x + _m.x, y: m.y + _m.y }; }
-  solid(s) { if (this.passed.has(s.id)) return false; if (s.smell) return ![0, 0.3, 0.6, 0.9].some((q) => this.magnetState(this.gun, this.t - q));  if (s.takt !== undefined) return s.takt === this.takt; const on = this.lit[s.knapp] > 0; return s.bro ? on : !on; }
+  solid(s) { if (this.passed.has(s.id)) return false; if (s.felle) return !(this.brutt[s.id] > this.t); if (s.smell) return ![0, 0.3, 0.6, 0.9].some((q) => this.magnetState(this.gun, this.t - q));  if (s.takt !== undefined) return s.takt === this.takt; const on = this.lit[s.knapp] > 0; return s.bro ? on : !on; }
+  snu1(b) { const opp = b.opp > 0; if (this.oppned === opp) return; this.oppned = opp; this.events.push({ k: 'snu', opp, x: b.x, y: b.y }); if (this.grip) { this.letGo('snu'); this.p.vx = 0; this.p.vy = opp ? 1.5 : -1.5; } this.sling = this.sling && null; }
   // Knapper holdes nede av deg eller av halvparten. Det de styrer, blir fast først når du ikke står i veien
   devices(h) {
-    const p = this.p, H = this.half;
+    const p = this.p, H = this.half; if (this.oppned && this.grip && !this.snu.some((q) => p.y > q.y0 - 0.5 && p.y < q.y1)) this.oppned = false;
     for (const b of this.buttons) {
       const on = (H?.st === 'ute' && hyp(H.x - b.x, H.y - b.y) < P.KNAPP) || (this.grip && hyp(p.x - b.x, p.y - b.y) < P.KNAPP), was = this.lit[b.id] || 0;
-      this.lit[b.id] = on ? b.hold : Math.max(0, was - h); if (!was !== !this.lit[b.id]) this.events.push({ k: 'knapp', id: b.id, on: !was, x: b.x, y: b.y }); else if (!on && was === b.hold && b.hold > 0.5) this.events.push({ k: 'knappslipp', id: b.id });
+      this.lit[b.id] = on ? b.hold : Math.max(0, was - h); if (b.opp) { if (on && !was) this.snu1(b); continue; }
+      if (!was !== !this.lit[b.id]) this.events.push({ k: 'knapp', id: b.id, on: !was, x: b.x, y: b.y }); else if (!on && was === b.hold && b.hold > 0.5) this.events.push({ k: 'knappslipp', id: b.id });
     }
     for (const b of this.bilder) if (this.lit[b.id] > 0) { this.lit[b.id] = Math.max(0, this.lit[b.id] - h); if (!this.lit[b.id]) this.events.push({ k: 'slukket', id: b.id }); }
     for (let i = 0; i < this.bobT.length; i++) if (this.bobT[i] > 0) this.bobT[i] = Math.max(0, this.bobT[i] - h);
     for (const s of this.locks) if (this.grip && !this.passed.has(s.id) && p.y > s.bb[3] && p.y < s.bb[3] + 9) { this.passed.add(s.id); if (s.rist && !this.easy) s.off = true; this.events.push({ k: 'forbi', id: s.id }); }
+    this.morkne(h);
     for (const s of this.dev) {
       const want = this.solid(s); if (want === !s.off) continue;
       if (want) { s.off = false; let hit = false; this.near(p, this.t, 0.02, (q) => { if (q === s) hit = true; }); if (hit) s.off = true; continue; }
       s.off = true; if (this.grip?.kind === 'surf' && this.grip.shape === s.id) this.letGo('borte'); if (H?.st === 'ute' && H.g.kind === 'surf' && H.g.shape === s.id) this.callHalf();
     }
   }
+  // Råtne bord bærer deg et halvt sekund, og aldri en hard landing. Ruller du fort nok over, holder de
+  morkne(h) {
+    const H = this.half, paa = new Set(); if (this.grip?.kind === 'surf' && this.n[1] > 0.5) paa.add(this.grip.shape); if (H?.st === 'ute' && H.g.kind === 'surf' && H.ny > 0.5) paa.add(H.g.shape);
+    for (const i of paa) if (this.shapes[i].felle && !this.knak[i]) { this.knak[i] = 1e-6; this.events.push({ k: 'knirk', id: i, x: this.p.x, y: this.p.y }); }
+    for (const i in this.knak) { this.knak[i] += paa.has(+i) ? h : -h * 0.6; if (this.knak[i] <= 0) delete this.knak[i]; else if (this.knak[i] > P.RAATE) this.brast(+i); }
+  }
+  brast(i) { const b = this.shapes[i].bb; delete this.knak[i]; this.brutt[i] = this.t + 4; this.events.push({ k: 'brast', id: i, x: (b[0] + b[2]) / 2, y: b[3], w: b[2] - b[0] }); }
   // --- Bobler -----------------------------------------------------------------------
   // Inni en boble flyter du opp og styrer sakte. Alt den tar borti, sprekker den. Halve deg får en liten boble, og den stiger fortere
   stepBoble(h, press) {
@@ -680,7 +697,7 @@ export class Sim {
     else if (this.sling) this.stepSling(h);
     else if (this.grip) {
       this.anchor(); if (inp.jump || this.knust) this.rt = 0;
-      const snelle = press ? this.bakkesnelle() : -1;
+      const snelle = press && !this.fast ? this.bakkesnelle() : -1;
       if (snelle >= 0) { if (this.shapes[this.grip.shape].motion) this.friT = this.t; this.letGo('kast'); p.vx = 0; p.vy = 3; this.throwHalf(snelle); }
       else if (this.knust) this.stepKnust(h, press);
       else if (inp.jump) {
@@ -692,11 +709,11 @@ export class Sim {
           if (inp.y < 0) this.ang = turnTo(this.ang, -UP, P.TURN * h);
           this.ang = this.legal(this.ang);
         }
-      } else if (release && this.charging) this.jump();
+      } else if (release && this.charging) { if (this.fast) this.holdt(); else this.jump(); }
       else {
         this.charging = false;
         if (this.grip.kind === 'surf' && this.golv > -0.5) moved = this.rulle(h);
-        else if (inp.y < 0) this.letGo('slapp');
+        else if (inp.y < 0) { if (!this.fast) this.letGo('slapp'); else if (!(this.t - this.holdtT < 0.7)) this.holdt(); }
         else if (this.grip.kind === 'surf') moved = this.crawl(h);
       }
       // Kryper du ut over en portal, faller du inn i den
@@ -729,7 +746,7 @@ export class Sim {
         } else if (!soon) this.events.push(this.half ? { k: 'kanikke', x: p.x, y: p.y, spool: this.reach(true) } : { k: 'tomt', x: p.x, y: p.y });
       }
       this.sail(h);
-      if (!this.sling) { const g = this.fly(p, this.t, h, inp.x, false); if (g) this.stick(g); else if (!this.sq && p.y > 168) for (const [i, b] of this.bobler.entries()) if (!this.bobT[i] && hyp(b.x - p.x, b.y - p.y) < 0.85) { this.bo = { id: i, t: 0 }; p.sail = 0; p.vx *= 0.4; p.vy = clamp(p.vy, -2, 3); this.events.push({ k: 'boble', x: p.x, y: p.y }); break; } }
+      if (!this.sling) { const g = this.fly(p, this.t, h, inp.x, false); if (g) this.stick(g); else if (!this.sq && p.y > Y(168)) for (const [i, b] of this.bobler.entries()) if (!this.bobT[i] && hyp(b.x - p.x, b.y - p.y) < 0.85) { this.bo = { id: i, t: 0 }; p.sail = 0; p.vx *= 0.4; p.vy = clamp(p.vy, -2, 3); this.events.push({ k: 'boble', x: p.x, y: p.y }); break; } }
     }
     this.stans(); if (this.grip || this.sling || this.sq) p.sail = 0; this.yh = inp.y > 0;
     if (this.grip && !moved) this.still += h; else this.still = 0;
@@ -742,14 +759,14 @@ export class Sim {
   // Båndet tar deg med, også når du lader eller ligger flat. I enden faller du av
   belte(h) {
     const g = this.grip, s = g?.kind === 'surf' && this.shapes[g.shape]; if (!s?.belte) return;
-    if (this.n[1] > 0.5) this.crawl(h, 1, 0, s.belte); else if (this.n[0] > 0) { this.charging = false; this.letGo('belte'); this.p.vx = 1.6; }
+    if (this.n[1] > 0.5) this.crawl(h, 1, 0, s.belte * (this.knust?.presset ? 4 : 1)); else if (this.n[0] > 0) { this.charging = false; this.letGo('belte'); this.p.vx = 1.6; }
   }
-  // Stansene: er du under når den slår, blir du pannekake, og båndet tar deg med tilbake
+  // Stansene: er du under når den slår, blir du pannekake. Båndet går i fire ganger farten, og du kommer deg ikke opp før du har falt ut i enden
   stans() {
     const p = this.p; if (p.y < 33 || p.y > 36 || this.pipe || this.knust) return;
     for (const s of this.stansere) {
       const c = s.motion.c[0]; if (Math.abs(p.x - c) > 0.92) continue; this.place(s, this.t); const y = s.bb0 + s.pose.y; if (y > p.y + 0.18 || y < 33.3) continue;
-      const b = this.shapes.find((q) => q.belte); this.charging = false; this.sling = this.sq = null; p.y = b.bb[3] + P.R; p.vx = p.vy = 0; this.stick(this.hold(p, b, 0, 0, 1)); this.knust = { t: 0, T: 1.7, fall: 0, k: 0, fart: 1 }; this.events.push({ k: 'stanset', x: p.x, y: p.y, nx: 0, ny: 1, f: 0, fall: 0 }); return;
+      const b = this.shapes.find((q) => q.belte); this.charging = false; this.sling = this.sq = null; p.y = b.bb[3] + P.R; p.vx = p.vy = 0; this.stick(this.hold(p, b, 0, 0, 1)); this.knust = { t: 0, T: 9, fall: 0, k: 0, fart: 1, presset: true }; this.events.push({ k: 'stanset', x: p.x, y: p.y, nx: 0, ny: 1, f: 0, fall: 0 }); return;
     }
   }
 
@@ -830,6 +847,7 @@ export class Sim {
   magnetState(m, at = this.t) {
     // 1 = trekker, -1 = dytter, 0 = av
     if (m.knapp !== undefined && (this.lit[m.knapp] > 0) !== m.naar) return 0;
+    if (m.kran) { motionAt(m.motion, at, _m); if (_m.x > m.motion.dx * 0.94) return 0; } // endebryteren: kranen slipper lasten ytterst til høyre
     if (!m.cycle) return 1;
     let t = (at + (m.phase || 0)) % m.cycle.reduce((q, c) => q + c[1], 0);
     for (const [s, d] of m.cycle) { if (t < d) return s; t -= d; }
@@ -845,6 +863,8 @@ export class Sim {
   triggers() {
     const L = this.level, p = this.p;
     for (const d of L.dun || []) if (!this.got.has(d.id) && hyp(d.x - p.x, d.y - p.y) < 0.85) { this.got.add(d.id); this.kicks = this.maxKicks; this.events.push({ k: 'dun', x: d.x, y: d.y, id: d.id }); }
+    // Der en fjær har hengt, er det fortsatt litt løft igjen: et nytt hopp i lufta, om du har brukt det
+    if (!this.grip && !this.half && !this.sling && !this.bo && this.kicks < this.maxKicks) for (const d of L.dun || []) if (this.got.has(d.id) && hyp(d.x - p.x, d.y - p.y) < 0.85 && !(this.t - this.glimt[d.id] < 2.5)) { this.glimt[d.id] = this.t; this.kicks = this.maxKicks; this.events.push({ k: 'glimt', x: d.x, y: d.y }); }
     for (const q of (this.easy ? [] : L.pipes)) {
       const [x0, y0, x1, y1] = q.mouth;
       if (p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) { this.pipe = { id: q.id, s: 0, v: 4 }; this.grip = null; this.charging = false; this.charge = 0; this.events.push({ k: 'ror', id: q.id, x: p.x, y: p.y }); return; }
@@ -887,7 +907,7 @@ export class Sim {
     for (const q of this.level.launchers || []) {
       const [x0, y0, x1, y1] = q.box;
       if (q.knapp !== undefined && !(this.lit[q.knapp] > 0)) continue;
-      if (!this.grip || this.t % q.period > 0.15 || this.n[1] < 0.5 || p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) continue;
+      if (!this.grip || (this.t + (q.fase || 0)) % q.period > 0.15 || this.n[1] < 0.5 || p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) continue;
       if (this.stengt(q)) { if (this.t - this.lastS > 2) { this.lastS = this.t; this.events.push({ k: 'stengt', id: q.id, til: q.til, x: p.x, y: p.y }); } continue; }
       this.letGo('skutt'); p.vx = q.vx; p.vy = q.vy; this.axis = UP; this.wobble(0.8); if (q.lyn) { this.events.push({ k: 'lynet', x: p.x, y: p.y }, { k: 'skutt', x: p.x, y: p.y }); continue; } this.found.add(q.id); this.events.push({ k: 'hemmelig', id: q.id, x: p.x, y: p.y }, { k: 'skutt', x: p.x, y: p.y });
     }
@@ -902,7 +922,7 @@ export class Sim {
     } else if (fl < styrt) { vx = 0.6; vy = p.vy - 15 * h; p.vy = Math.max(-26, vy); r = 0; // for få: den faller før den flyr
     } else {
       const u = fl - styrt, hakk = (1 - k) ** 1.6, flaks = Math.sin(u * (2.1 + 1.2 * k)); this.napp = hakk * Math.max(0, Math.sin(u * 1.7)) ** 6; // med få fjær mister den taket i lufta igjen og igjen
-      vx = Math.sin(u * 1.15) * (1.6 + 2.6 * k) + Math.sin(u * 5.3) * 2.2 * hakk + inp.x * (1.6 + 2.2 * k) - p.x * 0.12; vy = -5.4 + 1.1 * k + flaks * (0.6 + 1.5 * k) - 9 * this.napp + inp.y * 1.2; r = fl < styrt + 1 ? 3.2 : 1.8;
+      vx = Math.sin(u * 1.15) * (1.6 + 2.6 * k) + Math.sin(u * 5.3) * 2.2 * hakk + inp.x * (1.6 + 2.2 * k) - p.x * 0.12; vy = (-5.4 + 1.1 * k) * (1 + 0.8 * clamp((p.y - ground - 8) / 30, 0, 1)) + flaks * (0.6 + 1.5 * k) - 9 * this.napp + inp.y * 1.2; r = fl < styrt + 1 ? 3.2 : 1.8;
       vy = vy * (0.3 + 0.7 * near) - (1 - near) * (0.3 + 3.4 * hakk); vx *= near;
     }
     p.vx += (vx - p.vx) * h * r; if (r) p.vy += (vy - p.vy) * h * r;

@@ -26,7 +26,7 @@ const LEK = {
 
 export const laer = {
   // På for nye spillere, av når du har rundet spillet, og alltid mulig å skru av og på
-  bryter() { $('tut').checked = $('tut2').checked = this.opt.tut; },
+  bryter() { $('tut').checked = $('tut2').checked = this.opt.tut; $('tutav').checked = !this.opt.tut; },
   glemLaer() { for (const q of [...this.nar.seen]) if (q.startsWith('l:')) this.nar.seen.delete(q); this.laerN = {}; },
   laerHendelse(e) { this.laer?.ev.push(e); },
   laerTekst(s) { const e = $('laer').lastElementChild; if (e.textContent !== s) { e.textContent = s; e.classList.remove('ny'); void e.offsetWidth; e.classList.add('ny'); } },

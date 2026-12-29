@@ -1,4 +1,5 @@
 // Gjør banen om til geometri: spillflatene, tårnet, kulissene og de bevegelige delene.
+import { Y } from './hoyde.js';
 import { fuglMeshes, nakenMeshes } from './fugl.js';
 import { Geo, M, hex, mix, rng } from './geo.js';
 
@@ -9,6 +10,7 @@ const C = {
 };
 export { C };
 
+const T0 = Y(66); // taket på tårnet
 const F = 0.35, B = -1.15; // for- og bakkant på spillflatene
 
 export function buildScene(level, text) {
@@ -20,6 +22,8 @@ export function buildScene(level, text) {
     const p = (a, b) => [x + ox + a * c - b * s, y + a * s + b * c, z];
     t.glow = o.glow ?? 0.3; t.quad(p(-w / 2, -h / 2), p(w / 2, -h / 2), p(w / 2, h / 2), p(-w / 2, h / 2), col, M.TEKST, [[e.u0, e.v1], [e.u1, e.v1], [e.u1, e.v0], [e.u0, e.v0]]); t.glow = 0;
   };
+
+  let gulv0 = 0; const gammelt = () => { gulv0 = g.v.length; }, loft = () => { for (let i = gulv0; i < g.v.length; i += 14) g.v[i + 1] = Y(g.v[i + 1]); };
 
   // --- Spillflatene ---------------------------------------------------------------
   const plank = (s, col = C.tre) => { g.prism(s.verts, B, F, col, M.TRE, { bevel: 0.04 }); };
@@ -106,9 +110,9 @@ export function buildScene(level, text) {
     gulv(s, b) { g.prism(s.verts, -3.2, F, C.kaldMork, M.MALT, { bevel: 0.04 }); for (let x = b.x0 + 0.4; x < b.x1; x += 0.8) g.sphere(x, b.cy, F, 0.055, C.stal, M.STAL, { a: 8, b: 6 }); g.box(b.cx, b.y1 + 0.05, -2, b.w, 0.18, 2.2, C.treMork, M.TRE); },
     brakett(s, b) { g.prism(s.verts, B, F, C.messing, M.MESSING, { bevel: 0.05 }); g.tube([[b.cx, b.y0, -0.5], [b.cx, b.y0 - 0.5, -1.6], [b.cx, b.y0 - 0.6, -3]], 0.08, C.messing, M.MESSING); for (const x of [b.x0 + 0.18, b.x1 - 0.18]) g.cyl([x, b.cy, F], [x, b.cy, F + 0.04], 0.06, C.svart, M.STAL); },
     tak(s) { g.prism(s.verts, -7, F + 0.1, hex(0x35657c), M.SKIFER, { bevel: 0.05 }); },
-    pipe(s, b) { const lo = Math.max(b.y0 - 3.5, 66.42); g.prism([[b.x0, lo], [b.x1, lo], [b.x1, b.y1], [b.x0, b.y1]], B, F, C.kaldLys, M.MALT, { bevel: 0.06 }); for (let y = lo + 0.6; y < b.y1; y += 0.9) g.box(b.cx, y, (B + F) / 2, b.w + 0.1, 0.1, F - B + 0.1, C.kald, M.MALT); },
+    pipe(s, b) { const lo = Math.max(b.y0 - 3.5, T0 + 0.42); g.prism([[b.x0, lo], [b.x1, lo], [b.x1, b.y1], [b.x0, b.y1]], B, F, C.kaldLys, M.MALT, { bevel: 0.06 }); for (let y = lo + 0.6; y < b.y1; y += 0.9) g.box(b.cx, y, (B + F) / 2, b.w + 0.1, 0.1, F - B + 0.1, C.kald, M.MALT); },
     pipestein(s, b) { g.prism(s.verts, B, F, C.tegl, M.MUR); g.box(b.cx, b.y1 - 0.06, (B + F) / 2, b.w + 0.02, 0.12, F - B + 0.1, C.stein, M.MUR); },
-    tverrtre(s, b) { plank(s, C.treLys); g.box(b.cx, (b.cy + 68.4) / 2, -1.5, 0.42, b.cy - 64.4, 0.42, C.treMork, M.TRE); g.tube([[b.cx, b.y0 - 1.2, -1.4], [b.x1 - 0.2, b.y0, -0.5]], 0.05, C.rust, M.RUST); for (const x of [b.x0 + 0.22, b.x1 - 0.22]) { g.cyl([x, b.y1, -0.9], [x, b.y1 + 0.22, -0.9], 0.07, C.kaldLys, M.GLASS); } },
+    tverrtre(s, b) { plank(s, C.treLys); stolpe(b.cx, b.cy, 0.42); g.tube([[b.cx, b.y0 - 1.2, -1.4], [b.x1 - 0.2, b.y0, -0.5]], 0.05, C.rust, M.RUST); for (const x of [b.x0 + 0.22, b.x1 - 0.22]) { g.cyl([x, b.y1, -0.9], [x, b.y1 + 0.22, -0.9], 0.07, C.kaldLys, M.GLASS); } },
     sky(s, b) { const W1 = s.mat === 'gummi' ? [1, 0.36, 0.5] : s.takt === 0 ? [1, 0.84, 0.46] : [1, 0.93, 0.86], W2 = s.mat === 'gummi' ? [1, 0.45, 0.58] : s.takt === 0 ? [1, 0.9, 0.6] : [1, 0.95, 0.9], rr = rng(Math.round(b.cx * 100)); for (let i = 0; i < 22; i++) { const a = rr(), r = 0.26 + 0.2 * rr(); g.sphere(b.x0 + 0.05 + a * (b.w - 0.1), b.y0 + 0.08 + rr() * 0.2, -0.75 + rr() * 0.85, r, W1, M.MYK, { sy: 0.7 }); } for (let i = 0; i < 9; i++) g.sphere(b.x0 + 0.16 + (i / 8) * (b.w - 0.32), b.y1 - 0.2, -0.45 + (i % 2) * 0.3, 0.27, W2, M.MYK, { sy: 0.74 }); g.prism(s.verts, -0.9, -0.3, W1, M.MYK, { bevel: 0.14 }); },
     reir(s, b) {
       const rr = rng(3);
@@ -122,7 +126,7 @@ export function buildScene(level, text) {
     kobber(s, b) { g.prism(s.verts, B, F, hex(0xc8703c), M.MESSING, { bevel: 0.05 }); g.box(b.cx, b.y0 - 0.12, -0.4, b.w * 0.6, 0.22, 0.9, C.svart, M.MALT); g.tube([[b.x1 - 0.1, b.y1, -0.95], [b.x1 + 0.05, b.y1 + 1.9, -0.95]], 0.045, hex(0xc8703c), M.MESSING); g.sphere(b.x1 + 0.05, b.y1 + 2.0, -0.95, 0.13, C.messing, M.MESSING); for (const x of [-0.45, 0, 0.45]) g.torus(b.cx + x, b.y0 - 0.12, 0.07, 0.09, 0.03, C.messing, M.MESSING, { n: 14, k: 6 }); snor(b); },
     emalje(s, b) { g.prism(s.verts, B, F, hex(0xe9e2d2), M.MALT, { bevel: 0.1 }); g.box(b.cx, b.y1 - 0.13, F + 0.01, b.w - 0.1, 0.09, 0.03, hex(0x3b78b8), M.MALT); for (let x = b.x0 + 0.3; x < b.x1 - 0.1; x += 0.5) g.sphere(x, b.y0 + 0.14, F, 0.05, hex(0x3b78b8), M.MALT, { a: 8, b: 6 }); snor(b); },
     glass(s, b) { g.prism(s.verts, B, F, hex(0x6fb4d8), M.GLASS, { bevel: 0.06 }); for (const x of [Math.max(b.x0, -11.6) + 0.06, Math.min(b.x1, 11.6) - 0.06]) g.box(x, b.cy, -0.4, 0.14, b.h + 0.14, F - B + 0.14, C.messing, M.MESSING); g.box(b.cx, b.y1 - 0.03, F, b.w, 0.05, 0.05, [0.8, 0.95, 1], M.MALT); },
-    rim(s, b) { g.prism(s.verts, B, F, hex(0x6f8fae), M.SKIFER, { bevel: 0.06 }); const rr = rng(Math.round(b.cx * 50 + b.y1)); for (const [y, d] of [[b.y1, 1], [b.y0, -1]]) for (let x = b.x0 + 0.15; x < b.x1 - 0.1; x += 0.22 + rr() * 0.3) { const l = 0.08 + rr() * rr() * 0.42; g.tube([[x, y - d * 0.05, 0.05 - rr() * 0.12], [x, y + d * (d > 0 ? 0.03 : l), 0.05]], (k) => 0.06 * (1 - k * 0.85), hex(0xcfeaf6), M.GLASS, { sides: 6 }); } if (b.y1 < 205) snor(b); },
+    rim(s, b) { g.prism(s.verts, B, F, hex(0x6f8fae), M.SKIFER, { bevel: 0.06 }); const rr = rng(Math.round(b.cx * 50 + b.y1)); for (const [y, d] of [[b.y1, 1], [b.y0, -1]]) for (let x = b.x0 + 0.15; x < b.x1 - 0.1; x += 0.22 + rr() * 0.3) { const l = 0.08 + rr() * rr() * 0.42; g.tube([[x, y - d * 0.05, 0.05 - rr() * 0.12], [x, y + d * (d > 0 ? 0.03 : l), 0.05]], (k) => 0.06 * (1 - k * 0.85), hex(0xcfeaf6), M.GLASS, { sides: 6 }); } if (b.y1 < Y(205)) snor(b); },
     istapp(s, b) { const rr = rng(8); g.prism(s.verts, B, F, hex(0x9fd0e6), M.GLASS, { bevel: 0.12 }); for (let y = b.y0 + 0.3; y < b.y1; y += 0.5) g.box(b.cx + (rr() - 0.5) * 0.1, y, F, b.w * 0.8, 0.3, 0.08, hex(0xc8ecf8), M.GLASS, { rot: (rr() - 0.5) * 16, bevel: 0.05 }); },
     papp(s, b) { g.prism(s.verts, B, F, hex(0x3a3f86), M.MYK, { bevel: 0.05 }); g.box(b.cx, b.y1 - 0.03, -0.4, b.w, 0.07, F - B + 0.04, hex(0xe9c46a), M.MESSING); stjerner(b, F + 0.01, Math.round(b.w * 1.6)); snor(b); },
     hvelv(s, b) { g.prism(s.verts, -3, F, hex(0x23265c), M.MYK, { bevel: 0.05 }); g.box(b.cx, b.y0 + 0.03, F, b.w, 0.06, 0.05, hex(0xe9c46a), M.MESSING); stjerner(b, F + 0.01, Math.round(b.w * 1.4)); },
@@ -131,6 +135,9 @@ export function buildScene(level, text) {
     // Alt som åpner og lukker seg
     sjalusi(s, b) { for (let y = b.y0 + 0.2; y < b.y1; y += 0.4) { g.seed = R(); g.box(b.cx, y, (B + F) / 2, b.w, 0.36, F - B, C.stal, M.MALT, { bevel: 0.05 }); } g.box(b.cx, b.y0 + 0.12, (B + F) / 2, b.w + 0.1, 0.24, F - B + 0.1, hex(s.knapp === 'e' ? 0xe8527a : 0x35c9b0), M.MALT, { bevel: 0.03 }); },
     luke(s, b) { for (let i = 0, n = 9; i < n; i++) { g.seed = R(); g.box(b.x0 + ((i + 0.5) * b.w) / n, b.cy, (B + F) / 2, b.w / n - 0.04, b.h, F - B, mix(C.tre, C.treMork, R() * 0.6), M.TRE, { bevel: 0.03 }); } for (const z of [B + 0.2, F - 0.1]) g.tube([[b.x0, b.y0 - 0.04, z], [b.x1, b.y0 - 0.04, z]], 0.05, C.rust, M.RUST); g.box(b.cx, b.cy, F + 0.03, b.w, 0.1, 0.05, hex(0xff9a3c), M.MALT, { bevel: 0.01 }); },
+    // Råtne bord: skjeve, sprukne og med luft imellom. Ser du det, er det din egen feil
+    raatten(s, b) { const rr = rng(Math.round(b.cx * 90 + b.y1)), n = Math.max(3, Math.round(b.w / 0.42)), w = b.w / n; for (let i = 0; i < n; i++) { const x = b.x0 + (i + 0.5) * w, d = rr() * 0.12, l = 0.25 + rr() * 0.35; g.seed = rr(); g.box(x, b.cy - d * 0.5, B + l + (F - B - l) / 2 - rr() * 0.2, w * (0.62 + rr() * 0.22), b.h * 0.8, F - B - l, mix(hex(0xb7a07c), hex(0x6d6a52), rr()), M.TRE, { rot: (rr() - 0.5) * 13, bevel: 0.02 }); if (rr() < 0.5) g.box(x + (rr() - 0.5) * 0.1, b.y1 - 0.02, F - 0.25, 0.03, 0.06, 0.5, C.svart, M.MALT, { rot: (rr() - 0.5) * 30, bevel: 0.002 }); }
+      g.tube([[b.x0, b.y0 + 0.03, -0.75], [b.cx, b.y0 - 0.07, -0.75], [b.x1, b.y0 + 0.03, -0.75]], 0.035, C.rust, M.RUST, { sides: 6 }); for (const x of [b.x0 + 0.12, b.x1 - 0.12]) g.sphere(x, b.cy, F + 0.02, 0.05, C.rust, M.RUST, { a: 8, b: 6 }); },
     sjakt(s, b) { g.prism(s.verts, B, F, C.kaldMork, M.MALT, { bevel: 0.04 }); for (let y = b.y0 + 0.4; y < b.y1; y += 0.8) g.sphere(b.cx, y, F, 0.045, C.messing, M.MESSING, { a: 8, b: 6 }); },
     plate(s, b) {
       const sol = !s.takt, c = sol ? hex(0xf2b632) : hex(0x5f86d8), lys = sol ? hex(0xffe9a6) : hex(0xdfe8ff), n = Math.max(1, Math.round(b.w / 1.5));
@@ -140,12 +147,25 @@ export function buildScene(level, text) {
         else { g.sphere(x - 0.03, y, z + 0.03, 0.17, lys, M.MALT, { sz: 0.25 }); g.sphere(x + 0.06, y + 0.04, z + 0.06, 0.145, hex(0x24345c), M.MALT, { sz: 0.25 }); } }
     },
 nett(s, b) { for (const z of [-1.0, -0.62]) g.tube([[b.x0, b.cy, z], [b.x1, b.cy, z]], 0.06, C.krem, M.MYK, { sides: 6 }); for (let x = b.x0; x < b.x1; x += 0.46) g.tube([[x, b.cy + 0.02, -1.0], [x + 0.23, b.cy - 0.05, -0.62]], 0.03, C.krem, M.MYK, { sides: 5 }); },
-    portalpipe(s, b) { g.prism([[b.x0, 66.42], [b.x1, 66.42], [b.x1, b.y1], [b.x0, b.y1]], B, F, C.tegl, M.MUR, { bevel: 0.04 }); g.box(b.cx, b.y1 - 0.1, (B + F) / 2, b.w + 0.2, 0.2, F - B + 0.2, C.stein, M.MUR, { bevel: 0.03 }); },
+    portalpipe(s, b) { g.prism([[b.x0, s.fot ?? T0 + 0.42], [b.x1, s.fot ?? T0 + 0.42], [b.x1, b.y1], [b.x0, b.y1]], B, F, C.tegl, M.MUR, { bevel: 0.04 }); g.box(b.cx, b.y1 - 0.1, (B + F) / 2, b.w + 0.2, 0.2, F - B + 0.2, C.stein, M.MUR, { bevel: 0.03 }); },
     skylag(s, b) { const rr = rng(200 + s.takt), W1 = s.takt ? hex(0x9fb4f2) : [1, 0.86, 0.5]; for (let i = 0; i < 170; i++) g.sphere(b.x0 + ((i + rr()) / 170) * b.w, b.y0 + 0.12 + rr() * 0.12, -1.0 + rr() * 1.15, 0.26 + rr() * 0.2, W1, M.MYK, { sy: 0.6, a: 12, b: 8 }); },
     skjult() {},
   };
   function striper(x0, x1, y, z, h) { g.box((x0 + x1) / 2, y, z, x1 - x0, h, 0.02, C.svart, M.MALT); for (let x = x0; x < x1 - h; x += h * 2.4) g.prism([[x, y - h / 2], [x + h * 1.1, y - h / 2], [Math.min(x1, x + h * 2), y + h / 2], [x + h * 0.9, y + h / 2]], z, z + 0.015, hex(0xf0b429), M.MALT, { bevel: 0.001 }); }
-  function snor(b) { for (const x of [b.x0 + b.w * 0.18, b.x1 - b.w * 0.18]) g.tube([[x, b.y1 - 0.1, -1.05], [x + 0.12, b.y1 + 13, -1.6]], 0.012, [0.75, 0.74, 0.7], M.MYK, { sides: 4, caps: false }); }
+  // Alt som henger, henger i noe: første tak rett over. Er det bare himmel der, går snora langt ut av bildet
+  function takOver(x, y) {
+    let ut = null; for (const s of level.shapes) { if (!s.verts || s.motion || s.gate !== undefined || s.knapp || s.luke || s.mat === 'gummi' || ['skjult', 'vegg', 'klode', 'lys'].includes(s.look)) continue;
+      const X = s.verts.map((v) => v[0]), y0 = Math.min(...s.verts.map((v) => v[1])); if (x > Math.min(...X) + 0.1 && x < Math.max(...X) - 0.1 && y0 > y + 0.2 && (!ut || y0 < ut.y)) ut = { y: y0, sky: s.look === 'uvaer' || s.look === 'sky' }; }
+    return ut;
+  }
+  // En stolpe står på det nærmeste under seg, ikke helt nede på taket
+  function fot(x, y) { let u = T0; for (const s of level.shapes) { if (!s.verts || s.motion || s.gate !== undefined || s.knapp || s.luke || s.felle || s.rist || s.takt !== undefined || s.mat === 'gummi' || ['skjult', 'vegg', 'klode', 'lys', 'tverrtre'].includes(s.look)) continue; const X = s.verts.map((v) => v[0]), y1 = Math.max(...s.verts.map((v) => v[1])); if (x > Math.min(...X) - 0.1 && x < Math.max(...X) + 0.1 && y1 < y - 0.5 && y1 > u) u = y1; } return u - 0.2; }
+  const stolpe = (x, y, w, z = -1.5) => { const u = fot(x, y); g.box(x, (y + u) / 2, z, w, y - u, w, C.treMork, M.TRE); };
+  function heng(x, y, z) {
+    const t = takOver(x, y), topp = t ? t.y + (t.sky ? 0.25 : -0.12) : y + 60; g.tube([[x, y, z], [x, topp, z]], 0.012, [0.75, 0.74, 0.7], M.MYK, { sides: 4, caps: false });
+    if (t && !t.sky) { g.torus(x, t.y - 0.1, z, 0.055, 0.016, C.messing, M.MESSING, { n: 14, k: 6 }); g.box(x, t.y - 0.02, z, 0.2, 0.05, 0.16, C.messing, M.MESSING); }
+  }
+  function snor(b) { if (b.x0 < -12 || b.x1 > 12) return; for (const x of [b.x0 + b.w * 0.18, b.x1 - b.w * 0.18]) heng(x, b.y1 - 0.1, -1.0); }
   function stjerne(m, x, y, z, r, col, mt = M.LYS, d = 0.03) { const v = Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * 0.45 : r; return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }); for (let i = 0; i < 5; i++) { const a = v[(i * 2 + 9) % 10], b2 = v[i * 2], c = v[i * 2 + 1]; m.prism([[x, y], a, b2, c], z - d, z + d, col, mt, { bevel: 0.004 }); } }
   function stjerner(b, z, n) { const rr = rng(Math.round(b.cx * 31 + b.y1)); for (let i = 0; i < n; i++) stjerne(g, b.x0 + 0.2 + rr() * (b.w - 0.4), b.y0 + 0.1 + rr() * (b.h - 0.24), z, 0.05 + rr() * 0.05, hex(0xf3d98a), M.MALT, 0.01); }
   const jars = (b) => { const rr = rng(Math.round(b.cx * 77 + b.cy)); for (let x = b.x0 + 0.3; x < b.x1 - 0.2; x += 0.3 + rr() * 0.3) { const h = 0.2 + rr() * 0.4; g.cyl([x, b.y1, -1.0 - rr() * 0.1], [x, b.y1 + h, -1.05], 0.07 + rr() * 0.06, mix(C.rust, C.kaldMork, rr()), rr() < 0.5 ? M.RUST : M.MALT); } };
@@ -166,31 +186,33 @@ nett(s, b) { for (const z of [-1.0, -0.62]) g.tube([[b.x0, b.cy, z], [b.x1, b.cy
     if (s.verts) looks[s.look](s, bb(s));
     else if (s.look === 'dekk') { g.torus(s.x, s.y, -0.35, s.r * 0.66, s.r * 0.34, C.rosaMork, M.GUMMI, { sz: 1.5 }); g.torus(s.x, s.y, 0.0, s.r * 0.7, s.r * 0.12, C.rosa, M.GUMMI); g.cyl([s.x, s.y, -0.8], [s.x, s.y, -0.2], s.r * 0.36, C.rust, M.RUST); for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283; g.box(s.x + Math.cos(a) * s.r * 0.97, s.y + Math.sin(a) * s.r * 0.97, -0.35, 0.06, s.r * 0.14, 0.9, C.rosa, M.GUMMI, { rot: (a * 180) / Math.PI, bevel: 0.01 }); } }
     else if (s.look === 'ball') { g.sphere(s.x, s.y, -0.2, s.r, C.rosa, M.GUMMI, { a: 32, b: 20 }); g.torus(s.x, s.y, -0.2, s.r * 0.985, 0.03, C.krem, M.GUMMI); g.cyl([s.x, s.y, -3], [s.x, s.y, -0.6], 0.07, C.rust, M.RUST); }
-    if (s.mat === 'gummi' || s.knapp !== undefined || s.takt !== undefined || s.rist || s.smell) lift(s, v0, i0);
+    if (s.mat === 'gummi' || s.knapp !== undefined || s.takt !== undefined || s.rist || s.smell || s.felle) lift(s, v0, i0);
     if (s.pole) { const b = bb(s); g.box(b.cx, (b.y0 + s.pole) / 2, -1.5, 0.4, b.y0 - s.pole, 0.4, C.treMork, M.TRE); g.box(b.cx, b.y0 - 0.1, -0.7, b.w, 0.16, 1.8, C.tre, M.TRE); }
     if (s.look === 'paraply') { const b = bb(s); g.tube([[b.cx, b.y0 + 0.2, -0.4], [b.cx, b.y0 - 2.9, -0.4], [b.cx + 0.12, b.y0 - 3.1, -0.4], [b.cx + 0.3, b.y0 - 2.95, -0.4]], 0.05, C.stal, M.STAL); g.tube([[b.cx, b.y0 - 2, -0.4], [b.cx - 0.6, b.y0 - 5, -1.6]], 0.06, C.treMork, M.TRE); }
   }
   // Knapper med kabel, så du kan følge med øynene hva de styrer
   for (const k of level.buttons) {
     const c = hex(k.farge), y = k.y - 0.26; g.box(k.x, y + 0.03, -0.35, 1.15, 0.08, 0.95, C.svart, M.MALT, { bevel: 0.02 });
-    g.tube(k.kabel.map((p) => [p[0], p[1], k.z]), 0.045, C.svart, M.MALT, { sides: 6 }); k.lys = [];
+    if (k.kabel.length) g.tube(k.kabel.map((p) => [p[0], p[1], k.z]), 0.045, C.svart, M.MALT, { sides: 6 }); k.lys = [];
     let left = 0.5; for (let i = 1; i < k.kabel.length; i++) { const a = k.kabel[i - 1], q = k.kabel[i], l = Math.hypot(q[0] - a[0], q[1] - a[1]); let d = left; for (; d < l; d += 0.75) k.lys.push([a[0] + ((q[0] - a[0]) * d) / l, a[1] + ((q[1] - a[1]) * d) / l]); left = d - l; }
     mesh('knapp' + k.id, (m) => { m.box(0, 0.1, 0, 0.92, 0.2, 0.74, c, M.MALT, { bevel: 0.05 }); });
   }
-  for (const v of level.fans) if (!v.varm) { g.box(v.x, v.y + 0.12, -0.4, v.w + 0.2, 0.1, 1.5, C.svart, M.STAL); for (const z of [-1.15, 0.35]) g.torus(v.x, v.y + 0.3, z, 0.01, 0.01, C.svart, M.STAL, { n: 3, k: 3 }); for (const x of [-1, 1]) g.box(v.x + x * (v.w / 2 + 0.05), v.y + 0.25, -0.4, 0.14, 0.5, 1.6, C.kald, M.MALT, { bevel: 0.03 }); if (v.y > 66) { g.box(v.x, (v.y + 64) / 2, -1.5, 0.42, v.y - 64, 0.42, C.treMork, M.TRE); g.box(v.x, v.y - 0.35, -0.6, v.w * 0.8, 0.8, 1.0, C.kald, M.MALT, { bevel: 0.06 }); } }
+  for (const v of level.fans) if (!v.varm) { g.box(v.x, v.y + 0.12, -0.4, v.w + 0.2, 0.1, 1.5, C.svart, M.STAL); for (const z of [-1.15, 0.35]) g.torus(v.x, v.y + 0.3, z, 0.01, 0.01, C.svart, M.STAL, { n: 3, k: 3 }); for (const x of [-1, 1]) g.box(v.x + x * (v.w / 2 + 0.05), v.y + 0.25, -0.4, 0.14, 0.5, 1.6, C.kald, M.MALT, { bevel: 0.03 }); if (v.y > T0) { stolpe(v.x, v.y, 0.42); g.box(v.x, v.y - 0.35, -0.6, v.w * 0.8, 0.8, 1.0, C.kald, M.MALT, { bevel: 0.06 }); } }
   mesh('rotor', (m) => { m.cyl([0, -0.06, 0], [0, 0.14, 0], 0.13, C.messing, M.MESSING); for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.2832, c = Math.cos(a), s = Math.sin(a), p = (r, w, y) => [c * r - s * w, y, s * r + c * w]; m.quad(p(0.1, -0.12, 0), p(1, -0.2, -0.05), p(1, 0.2, 0.09), p(0.1, 0.12, 0.05), C.rosa.map((v, k) => [0.75, 0.78, 0.8][k]), M.STAL); } });
   // Portalene: en lysende virvel i munningen. Den øverste pipa kan vippe
   mesh('virvel', (m) => { for (let k = 0; k < 3; k++) { const pts = []; for (let i = 0; i <= 22; i++) { const u = i / 22, a = k * 2.0944 + u * 4.6, r = 0.98 * (1 - u * 0.93); pts.push([Math.cos(a) * r, Math.sin(a) * r, 0.02 + u * 0.05]); } m.tube(pts, (u) => 0.085 * (1 - u * 0.75), [1, 1, 1], M.LYS, { sides: 6 }); } });
   mesh('virvelbunn', (m) => { m.cyl([0, 0, -0.03], [0, 0, 0], 0.98, [1, 1, 1], M.LYS, { sides: 36 }); });
   mesh('virvelring', (m) => { m.torus(0, 0, 0, 1.04, 0.09, [1, 1, 1], M.LYS, { n: 40, k: 8 }); });
   mesh('munning', (m) => { m.prism([[-1.7, -0.8], [0, -0.92], [0, 0.92], [-1.7, 0.8]], B, F, C.tegl, M.MUR, { bevel: 0.05 }); m.prism([[-0.2, -1.04], [0.02, -1.04], [0.02, 1.04], [-0.2, 1.04]], B - 0.1, F + 0.1, C.stein, M.MUR, { bevel: 0.03 }); m.cyl([-1.6, 0, B], [-1.6, 0, F + 0.05], 0.8, C.kald, M.MALT, { sides: 30 }); m.cyl([-1.6, 0, F], [-1.6, 0, F + 0.12], 0.2, C.messing, M.MESSING); });
-  for (const p of level.portals) if (p.knapp !== undefined) g.box(p.x - 1.5, (p.y + 66) / 2, -1.6, 0.9, p.y - 66, 0.8, C.tegl, M.MUR);
+  for (const p of level.portals) if (p.knapp !== undefined) g.box(p.x - 1.5, (p.y + (p.fot ?? T0)) / 2, -1.6, 0.9, p.y - (p.fot ?? T0), 0.8, C.tegl, M.MUR);
   // Lukkede øyne til halvparten som sover
   mesh('sover', (m) => { m.tube(Array.from({ length: 9 }, (_, i) => { const u = (i / 8) * 2 - 1; return [u * 0.06, 0.03 * u * u, 0]; }), 0.012, [0.018, 0.02, 0.022], M.GUMMI, { sides: 6 }); });
+  gammelt();
   // --- Hemmelighetene ser ut som alt det andre: rister og skap som stort sett ikke gjør noe
   for (const [x, y] of [[-10.4, 30.6], [-10.2, 38.8], [10, 27.4], [9.9, 37.2], [-10.2, 47.4], [10, 54.6], [-10.1, 61.8], [9.8, 14.2]]) { g.box(x, y, -2.95, 0.95, 1.15, 0.12, C.kaldMork, M.MALT, { bevel: 0.03 }); for (let i = 0; i < 5; i++) g.box(x, y - 0.4 + i * 0.2, -2.87, 0.75, 0.08, 0.05, C.svart, M.STAL); }
   for (const [x, y] of [[-9.7, 89.2], [10.5, 86.6], [-10.6, 101.2]]) { g.box(x, (y + 64) / 2, -1.3, 0.34, y - 64, 0.34, C.treMork, M.TRE); g.box(x, y, -0.55, 0.8, 1.0, 0.7, C.kald, M.MALT, { bevel: 0.05 }); g.box(x, y, -0.18, 0.62, 0.8, 0.04, C.kaldMork, M.MALT); g.sphere(x + 0.22, y, -0.14, 0.04, C.messing, M.MESSING); }
 
+  loft();
   // Månen er en vugge av papp med reiret i, og den henger i en snor som alt annet her oppe
   for (const q of level.ting) if (q.kind === 'maane') {
     const n = 44, U = [], I = []; for (let i = 0; i <= n; i++) { const u = i / n, a = ((205 + 130 * u) * Math.PI) / 180, w = 0.78 * Math.sin(u * Math.PI) ** 0.8 + 0.02; U.push([q.x + Math.cos(a) * (3.9 + w * 0.62), q.y + Math.sin(a) * (3.9 + w * 0.62)]); I.push([q.x + Math.cos(a) * (3.9 - w * 0.42), q.y + Math.sin(a) * (3.9 - w * 0.42)]); }
@@ -202,8 +224,17 @@ nett(s, b) { for (const z of [-1.0, -0.62]) g.tube([[b.x0, b.cy, z], [b.x1, b.cy
   mesh('gaas', (m) => { const W = hex(0xf2ead8), G = hex(0x9a8f80); m.sphere(0, -0.42, -0.1, 0.46, W, M.MYK, { sx: 1.5, sy: 0.78, a: 24, b: 16 }); m.tube([[-0.5, -0.42, -0.1], [-0.95, -0.3, -0.1]], (k) => 0.26 - 0.18 * k, G, M.MYK); m.tube([[0.48, -0.36, -0.1], [0.82, -0.2, -0.1], [1.0, 0.12, -0.08], [1.12, 0.34, -0.06]], (k) => 0.2 - 0.07 * k, W, M.MYK); m.sphere(1.18, 0.4, -0.06, 0.16, W, M.MYK, { a: 16, b: 12 }); m.tube([[1.28, 0.38, -0.06], [1.54, 0.32, -0.06]], (k) => 0.075 - 0.05 * k, hex(0xf08a32), M.MALT); for (const z of [-0.2, 0.08]) m.sphere(1.25, 0.45, z, 0.028, C.svart, M.GUMMI, { a: 8, b: 6 }); m.torus(0.92, 0.0, -0.09, 0.14, 0.03, C.rosa, M.MYK, { n: 18, k: 6 }); });
   mesh('gaasving', (m) => { for (let i = 0; i < 9; i++) { const u = i / 8; m.tube([[0.3 - u * 0.5, 0, 0], [0.24 - u * 0.75, 0.02, 0.5 + (1 - u) * 0.5], [0.05 - u * 1.0, 0, 0.8 + (1 - u) * 0.75]], (k) => 0.1 * (1 - k * 0.6), i > 5 ? hex(0x9a8f80) : hex(0xf2ead8), M.MYK, { sides: 6 }); } });
   mesh('boble', (m) => m.sphere(0, 0, 0, 1, [1, 1, 1], M.GLASS, { a: 32, b: 22 })); mesh('bobleglans', (m) => { m.tube(Array.from({ length: 10 }, (_, i) => { const a = 1.9 + i * 0.11; return [Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0.45]; }), (k) => 0.055 * Math.sin(Math.PI * (0.08 + 0.84 * k)), [1, 1, 1], M.LYS, { sides: 6 }); m.sphere(0.5, -0.5, 0.55, 0.05, [1, 1, 1], M.LYS, { a: 8, b: 6 }); });
-  mesh('kaktus', (m) => { const G = hex(0x4f8a4a), L = hex(0x8fc27a); m.tube([[0, -0.45, -0.1], [0, 0.36, -0.1]], 0.23, G, M.MYK); m.sphere(0, 0.36, -0.1, 0.23, G, M.MYK); for (const s of [-1, 1]) { m.tube([[s * 0.15, -0.1 + s * 0.08, -0.1], [s * 0.42, -0.08 + s * 0.08, -0.1], [s * 0.44, 0.22 + s * 0.08, -0.1]], 0.1, G, M.MYK); m.sphere(s * 0.44, 0.24 + s * 0.08, -0.1, 0.1, G, M.MYK, { a: 12, b: 8 }); } for (let i = 0; i < 26; i++) { const a = i * 2.4, y = -0.4 + (i / 26) * 0.9; m.tube([[Math.cos(a) * 0.2, y, -0.1 + Math.sin(a) * 0.2], [Math.cos(a) * 0.36, y + 0.03, -0.1 + Math.sin(a) * 0.36]], 0.009, L, M.MYK, { sides: 3 }); } m.sphere(0.05, 0.62, -0.05, 0.1, C.rosa, M.MYK, { a: 12, b: 8, sy: 0.7 }); m.tube([[0, -0.78, -0.1], [0, -0.46, -0.1]], (k) => 0.2 + 0.08 * k, C.tegl, M.MUR, { sides: 18 }); m.tube([[0, -0.5, -0.12], [0, 9, -0.6]], 0.01, C.krem, M.MYK, { sides: 4, caps: false }); });
-  mesh('blaser', (m) => { m.box(0, -0.2, -0.4, 0.9, 0.4, 0.8, hex(0x3b78b8), M.MALT, { bevel: 0.08 }); m.tube([[0, 0, -0.35], [0, 0.35, -0.35]], (k) => 0.12 + 0.2 * k, C.messing, M.MESSING, { sides: 18, caps: false }); m.torus(0.28, -0.2, 0.02, 0.1, 0.025, C.krem, M.MALT, { n: 16, k: 6 }); m.tube([[0, -0.4, -0.45], [0, -0.75, -0.5]], (k) => 0.05 * (1 - k), C.stal, M.STAL); m.tube([[0.3, 0, -0.6], [0.4, 13, -1]], 0.012, C.krem, M.MYK, { sides: 4, caps: false }); });
+  mesh('kaktus', (m) => { const G = hex(0x4f8a4a), L = hex(0x8fc27a); m.tube([[0, -0.45, -0.1], [0, 0.36, -0.1]], 0.23, G, M.MYK); m.sphere(0, 0.36, -0.1, 0.23, G, M.MYK); for (const s of [-1, 1]) { m.tube([[s * 0.15, -0.1 + s * 0.08, -0.1], [s * 0.42, -0.08 + s * 0.08, -0.1], [s * 0.44, 0.22 + s * 0.08, -0.1]], 0.1, G, M.MYK); m.sphere(s * 0.44, 0.24 + s * 0.08, -0.1, 0.1, G, M.MYK, { a: 12, b: 8 }); } for (let i = 0; i < 26; i++) { const a = i * 2.4, y = -0.4 + (i / 26) * 0.9; m.tube([[Math.cos(a) * 0.2, y, -0.1 + Math.sin(a) * 0.2], [Math.cos(a) * 0.36, y + 0.03, -0.1 + Math.sin(a) * 0.36]], 0.009, L, M.MYK, { sides: 3 }); } m.sphere(0.05, 0.62, -0.05, 0.1, C.rosa, M.MYK, { a: 12, b: 8, sy: 0.7 }); m.tube([[0, -0.78, -0.1], [0, -0.46, -0.1]], (k) => 0.2 + 0.08 * k, C.tegl, M.MUR, { sides: 18 }); });
+  mesh('blaser', (m) => { m.box(0, -0.2, -0.4, 0.9, 0.4, 0.8, hex(0x3b78b8), M.MALT, { bevel: 0.08 }); m.tube([[0, 0, -0.35], [0, 0.35, -0.35]], (k) => 0.12 + 0.2 * k, C.messing, M.MESSING, { sides: 18, caps: false }); m.torus(0.28, -0.2, 0.02, 0.1, 0.025, C.krem, M.MALT, { n: 16, k: 6 }); m.tube([[0, -0.4, -0.45], [0, -0.75, -0.5]], (k) => 0.05 * (1 - k), C.stal, M.STAL); });
+  for (const q of level.ting) if (q.kind === 'blaser') heng(q.x + 0.3, q.y - 0.02, -0.6);
+  // Kaktusene: en i ro henger i en krok, en som går opp og ned har trinse, og en som går bortover har skinne
+  mesh('snorbit', (m) => m.tube([[0, 0, 0], [0, 1, 0]], 0.012, C.krem, M.MYK, { sides: 4, caps: false })); mesh('snorbak', (m) => m.tube([[0, 0, -0.1], [0, 1, -0.95]], 0.012, C.krem, M.MYK, { sides: 4, caps: false }));
+  mesh('trinse', (m) => { m.torus(0, 0, 0, 0.09, 0.028, C.messing, M.MESSING, { n: 18, k: 6 }); m.cyl([0, 0, -0.04], [0, 0, 0.04], 0.035, C.stal, M.STAL); });
+  for (const q of level.tagger) {
+    const o = q.motion, dx = o?.dx || 0, dy = o?.dy || 0, y = Math.max(q.y, q.y + dy) + 0.6;
+    if (dx) { const a = Math.min(q.x, q.x + dx) - 0.4, b = Math.max(q.x, q.x + dx) + 0.4, r = Math.min(takOver(a, y)?.y ?? y + 5, takOver(b, y)?.y ?? y + 5) - 0.45; q.heng = { y: r, skinne: true }; g.tube([[a, r, -0.95], [b, r, -0.95]], 0.035, C.messing, M.MESSING, { sides: 8 }); for (const x of [a, b]) { g.sphere(x, r, -0.95, 0.07, C.messing, M.MESSING, { a: 12, b: 8 }); heng(x, r, -0.95); } }
+    else { const t = takOver(q.x, y - 0.2), r = t ? t.y - (dy ? 0.14 : 0.1) : y + 40; q.heng = { x: q.x, y: r, trinse: !!dy }; if (t) { g.box(q.x, t.y - 0.02, -0.1, 0.24, 0.05, 0.18, C.messing, M.MESSING); if (!dy) g.torus(q.x, r, -0.1, 0.055, 0.016, C.messing, M.MESSING, { n: 14, k: 6 }); } }
+  }
   mesh('postkasse', (m) => { m.box(0, 0.42, -0.85, 0.8, 0.84, 0.5, hex(0xd2402c), M.MALT, { bevel: 0.12 }); m.box(0, 0.6, -0.58, 0.5, 0.07, 0.04, C.svart, M.MALT); });
   mesh('stjerne', (m) => stjerne(m, 0, 0, 0, 0.42, [1, 1, 1], M.LYS, 0.07));
   mesh('romfarer', (m) => { const W = hex(0xe9e6df); m.sphere(0, 0.62, 0, 0.36, W, M.MALT); m.sphere(0.02, 0.62, 0.16, 0.27, hex(0x1a2230), M.STAL); m.box(0, 0, 0, 0.62, 0.72, 0.42, W, M.MYK, { bevel: 0.14 }); m.box(0, 0.05, -0.32, 0.56, 0.62, 0.26, hex(0xb8bcc4), M.MALT, { bevel: 0.08 }); m.box(0.1, 0.08, 0.23, 0.22, 0.14, 0.04, C.rosa, M.MALT); for (const s of [-1, 1]) m.tube([[s * 0.16, -0.3, 0], [s * 0.22, -0.62, 0.06], [s * 0.2, -0.92, -0.04]], 0.14, W, M.MYK); m.tube([[-0.3, 0.2, 0], [-0.56, -0.05, 0.1], [-0.5, -0.3, 0.2]], 0.11, W, M.MYK); });
@@ -228,8 +259,8 @@ nett(s, b) { for (const z of [-1.0, -0.62]) g.tube([[b.x0, b.cy, z], [b.x1, b.cy
   mesh('halo', (m) => m.torus(0, 0, 0.1, 0.5, 0.022, [1, 1, 1], M.LYS, { n: 36, k: 6 }));
   mesh('drage', (m) => { for (const [x, y, r, c] of [[-0.5, 1.7, 0.42, hex(0xff6a4d)], [0.5, 1.75, 0.4, hex(0x4bb8b0)], [0, 2.25, 0.46, hex(0xffb03b)]]) { m.sphere(x, y, -0.3, r, c, M.GUMMI, { a: 24, b: 16, sy: 1.15 }); m.tube([[x, y - r * 1.12, -0.3], [x * 0.4, 0.75, -0.25], [0, 0.32, -0.2]], 0.014, C.krem, M.MYK, { sides: 5 }); } });
   for (const q of level.spools) if (!q.motion) {
-    if (q.y < 66) { g.cyl([q.x, q.y, -3], [q.x, q.y, -0.2], 0.07, C.stal, M.STAL); g.box(q.x, q.y, -2.92, 0.7, 0.7, 0.12, C.kaldMork, M.MALT, { bevel: 0.03 }); }
-    else { g.box(q.x, (q.y + 65) / 2, -1.5, 0.34, q.y - 64, 0.34, C.treMork, M.TRE); g.cyl([q.x, q.y, -1.5], [q.x, q.y, -0.2], 0.07, C.stal, M.STAL); }
+    if (q.y < T0) { g.cyl([q.x, q.y, -3], [q.x, q.y, -0.2], 0.07, C.stal, M.STAL); g.box(q.x, q.y, -2.92, 0.7, 0.7, 0.12, C.kaldMork, M.MALT, { bevel: 0.03 }); }
+    else { if (q.y > Y(106)) heng(q.x, q.y + 0.1, -1.5); else stolpe(q.x, q.y + 0.2, 0.34); g.cyl([q.x, q.y, -1.5], [q.x, q.y, -0.2], 0.07, C.stal, M.STAL); }
   }
   // Portene i lett modus: halvdelen fra x = 0 til 1, strukket ut fra veggen
   for (const s of level.shapes) if (s.gate !== undefined) mesh('port' + s.gate, (m) => {
@@ -248,7 +279,7 @@ nett(s, b) { for (const z of [-1.0, -0.62]) g.tube([[b.x0, b.cy, z], [b.x1, b.cy
   mesh('spiker', (q) => { q.cyl([0, 0, -2.9], [0, 0, 0.1], 0.06, C.messing, M.MESSING); q.sphere(0, 0, 0.12, 0.17, C.messing, M.MESSING); });
   level.pegs.forEach((p, i) => {
     if (p.kind === 'spiker' && !p.motion) {
-      const deep = p.y > 66 ? -0.5 : -2.9;
+      const deep = p.y > T0 ? -0.5 : -2.9;
       g.cyl([p.x, p.y, deep], [p.x, p.y, 0.1], 0.06, C.messing, M.MESSING); g.sphere(p.x, p.y, 0.12, 0.17, C.messing, M.MESSING); g.torus(p.x, p.y, -0.05, 0.15, 0.03, C.svart, M.STAL, { n: 18, k: 6 });
       if (p.look === 'antenne') { g.tube([[p.x, p.y - 6, -1.3], [p.x, p.y + 0.9, -1.3]], 0.05, C.stal, M.RUST); g.tube([[p.x, p.y, -1.3], [p.x, p.y, -0.2]], 0.045, C.stal, M.RUST); for (let k = 0; k < 4; k++) g.tube([[p.x - 0.75 + k * 0.1, p.y + 0.25 + k * 0.18, -1.3], [p.x + 0.75 - k * 0.1, p.y + 0.25 + k * 0.18, -1.3]], 0.02, C.stal, M.RUST); }
       if (p.look === 'kvist') g.tube([[p.x - 3.5, p.y - 0.8, -2.4], [p.x - 1.6, p.y - 0.3, -1.2], [p.x, p.y, -0.2], [p.x + 1.0, p.y + 0.5, 0]], (k) => 0.16 - 0.11 * k, C.treMork, M.TRE);
@@ -271,7 +302,7 @@ nett(s, b) { for (const z of [-1.0, -0.62]) g.tube([[b.x0, b.cy, z], [b.x1, b.cy
   mesh('katt', (m) => { m.box(0, 0, -0.75, 1.1, 0.32, 0.5, hex(0xf0b429), M.MALT, { bevel: 0.05 }); for (const x of [-0.36, 0.36]) m.cyl([x, 0.1, -0.5], [x, 0.1, -0.42], 0.15, C.stal, M.STAL, { sides: 18 }); m.tube([[0, -0.1, -0.7], [0, -0.75, -0.5]], 0.07, C.stal, M.STAL); });
   mesh('hengelas', (m) => { m.box(0, -0.13, 0, 0.36, 0.3, 0.13, C.messing, M.MESSING, { bevel: 0.05 }); m.tube([[-0.11, 0, 0], [-0.11, 0.13, 0], [-0.06, 0.21, 0], [0.06, 0.21, 0], [0.11, 0.13, 0], [0.11, 0, 0]], 0.032, C.stal, M.STAL); m.cyl([0, -0.1, 0.06], [0, -0.1, 0.075], 0.038, C.svart, M.STAL, { sides: 12 }); m.box(0, -0.17, 0.07, 0.028, 0.1, 0.012, C.svart, M.STAL); });
   mesh('magnetring', (m) => { m.torus(0, 0, 0.27, 0.36, 0.045, [1, 1, 1], M.LYS, { n: 32, k: 8 }); });
-  for (const m of level.magnets) if (!m.gun && !m.motion) g.tube([[m.x, m.y + 0.5, -0.9], [m.x, 33.0, -0.9]], 0.05, C.stal, M.STAL);
+  for (const m of level.magnets) if (!m.gun && !m.motion) g.tube([[m.x, m.y + 0.5, -0.9], [m.x, m.tak ?? 33.0, -0.9]], 0.05, C.stal, M.STAL);
   // Kranskinnen, bakveggen i pressa og rørene opp til lokket
   g.box(1.1, 32.62, -1.25, 17.6, 0.16, 0.3, C.kaldMork, M.MALT); g.box(1.1, 32.38, -1.25, 17.6, 0.08, 0.5, C.stal, M.STAL); for (const x of [-7.2, -1.6, 4.0, 9.4]) g.box(x, 32.8, -1.25, 0.3, 0.3, 0.6, C.kaldMork, M.MALT);
   g.box(0, 35.05, -2.95, 21.8, 3.1, 0.1, hex(0x1b3946), M.MALT); striper(-10.8, 10.8, 33.72, -2.88, 0.22); striper(-10.8, 10.8, 36.42, -2.88, 0.22); for (let x = -10; x < 11; x += 2.5) for (const y of [34.05, 36.1]) g.sphere(x, y, -2.88, 0.06, C.stal, M.STAL, { a: 8, b: 6 });
@@ -306,12 +337,14 @@ nett(s, b) { for (const z of [-1.0, -0.62]) g.tube([[b.x0, b.cy, z], [b.x1, b.cy
     for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2)); for (let k = 0; k < n; k++) sm.push(a.map((v, q) => v + ((b[q] - v) * k) / n)); }
     sm.push(pts[pts.length - 1]);
     g.tube(sm, 0.42, C.kaldLys, M.MALT, { sides: 16, caps: false });
-    for (let y = 4; y < 66; y += 5) g.torus(12.6, y, 0, 0.01, 0.01, C.kald, M.MALT, { n: 3, k: 3 });
+    for (let y = 4; y < T0; y += 5) g.torus(12.6, y, 0, 0.01, 0.01, C.kald, M.MALT, { n: 3, k: 3 });
     const [x0, y0, x1, y1] = p.mouth;
     g.prism([[x0 + 0.35, y0 - 0.1], [x1 - 0.3, y0 - 0.1], [x1 + 0.1, y1 + 0.1], [x0 - 0.1, y1 - 0.3]], -1.3, -0.5, C.kaldLys, M.MALT); // trakt
     g.tube([[x0 - 0.2, y1 - 0.25, 0.3], [x1 + 0.15, y1 + 0.1, 0.3]], 0.07, C.kald, M.MALT);
   }
 
+  // Alt under er tegnet i de gamle høydene, og løftes etterpå
+  gammelt();
   // --- Tårnet -------------------------------------------------------------------------
   const W = 11.8;
   const wall = (y0, y1, z, col, m = M.MUR) => g.quad([-W, y0, z], [W, y0, z], [W, y1, z], [-W, y1, z], col, m, [[-W, y0], [W, y0], [W, y1], [-W, y1]]);
@@ -350,6 +383,7 @@ nett(s, b) { for (const z of [-1.0, -0.62]) g.tube([[b.x0, b.cy, z], [b.x1, b.cy
   // Tårntoppen
   g.box(-7.4, 66.0, -7.5, 9, 0.6, 9, C.kaldMork, M.MALT); g.prism([[-12, 66], [12, 66], [9.5, 70.5], [-9.5, 70.5]], -14, -7, hex(0x25495c), M.SKIFER); g.prism([[-9.5, 70.5], [9.5, 70.5], [0, 80]], -13, -8, hex(0x25495c), M.SKIFER);
 
+  loft(); for (const d of dyn) d.y = Y(d.y);
   // --- Skrap og landskap ----------------------------------------------------------------
   { const rr = rng(99);
     for (let i = 0; i < 520; i++) {
@@ -371,12 +405,14 @@ nett(s, b) { for (const z of [-1.0, -0.62]) g.tube([[b.x0, b.cy, z], [b.x1, b.cy
       for (let x = -190; x < 190; x += 2.5) g.quad([x, -2, z], [x + 2.5, -2, z], [x + 2.5, top(x + 2.5), z], [x, top(x), z], hex(0x25323f), M.KULISSE); }
   }
   // Fjerne master i ledningsonen
+  gammelt();
   { const rr = rng(4); for (const [x, y, z] of [[-13, 74, -7], [13, 76, -9], [-18, 78, -20], [19, 78, -24]]) { g.box(x, (y + 31) / 2, z, 0.5, y + 31, 0.5, C.treMork, M.TRE); for (const q of [26, 29]) g.box(x, y + q, z, 5, 0.3, 0.3, C.treMork, M.TRE); }
     const wire = (a, b, sag, r = 0.022) => g.tube(Array.from({ length: 18 }, (_, i) => { const k = i / 17; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - sag * 4 * k * (1 - k), a[2] + (b[2] - a[2]) * k]; }), r, C.svart, M.KULISSE, { sides: 5, caps: false });
     for (const o of [-2.2, 2.2]) for (const q of [26, 29]) { wire([-13 + o, 74 + q, -7], [13 + o, 76 + q, -9], 1.6 + rr()); wire([-18 + o, 78 + q, -20], [-13 + o, 74 + q, -7], 0.8); wire([19 + o, 78 + q, -24], [13 + o, 76 + q, -9], 0.8); } }
 
+  loft();
   // --- Skilt og høydemerker -------------------------------------------------------------
-  for (let y = 10; y < 66; y += 10) label(`${y} m`, -10.1, y + 0.4, -2.55, 0.62, C.krem);
+  for (let y = 10; y < T0; y += 10) label(`${y} m`, y > 21 && y < Y(42) ? -9.1 : -10.1, y + 0.4, -2.55, 0.62, C.krem);
   for (const [s, x, y, z, h, o] of level.texts || []) label(s, x, y, z, h, o?.col || C.krem, o);
 
   // Neonskiltet: bokstavene er bøyd av én tråd. O-en ser på deg

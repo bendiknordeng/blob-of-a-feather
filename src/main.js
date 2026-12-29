@@ -1,4 +1,5 @@
 import { Sim, P } from './sim.js';
+import { Y } from './hoyde.js';
 import { buildLevel, ZONES, TOPP, SNARVEIER } from './level.js';
 import { buildScene, C } from './scene.js';
 import { Renderer } from './renderer.js';
@@ -30,7 +31,7 @@ class Game {
     this.keys = new Set(); this.touch = {}; this.tap = false; this.streak = 0; this.topGrip = 0;
     this.cam = { x: -2, y: 5.2, dist: 23, ox: 0, oy: 0.6, roll: 0 };
     this.shake = 0; this.slow = 0; this.acc = 0; this.time = 0; this.dawn = 0; this.blink = 2; this.flash = 0; this.playing = false; this.mode = 'tittel'; this.zoneI = 0; this.titleK = 1; this.z = 0;
-    this.opt = { vol: 0.8, music: 0.7, voice: true, shake: true, easy: true, timer: false, tut: true }; this.pan = { x: 0, y: 0 }; this.bob = null; this.hold = 0;
+    this.opt = { vol: 0.8, music: 0.7, voice: true, shake: true, easy: false, timer: false, tut: true }; this.pan = { x: 0, y: 0 }; this.bob = null; this.hold = 0;
     this.stats = this.fresh();
     this.empty = new Geo();
     this.spin = {}; this.turn = {}; this.birds = level.pegs.filter((p) => p.kind === 'ledning').map((p, i) => ({ peg: p, x: p.x, y: p.y + 0.12, st: 'sitt', t: i, dir: i % 2 ? -1 : 1, ph: i * 1.7 }));
@@ -42,18 +43,18 @@ class Game {
 
   load() {
     const s = store.get();
-    if (s.opt) Object.assign(this.opt, s.opt); this.sim.easy = this.opt.easy;
+    if (s.opt) Object.assign(this.opt, s.opt, s.v === 6 ? {} : { easy: false }); this.sim.easy = this.opt.easy;
     this.wins = s.wins || 0; this.record = s.record || {}; this.klump.gold = this.wins > 0; if (this.wins && !this.opt.tutValgt) this.opt.tut = false; // har du rundet spillet, kan du det. Den kan slås på igjen
-    if (s.sim && s.v === 5) { try { this.sim.load(s.sim); Object.assign(this.stats, s.stats); this.sim.rekord = Math.max(this.sim.rekord, this.stats.best || 0); this.nar.seen = new Set(s.seen); if (s.sim.done) this.sim.done = true; } catch { this.sim.reset(this.level.start.x, this.level.start.y); } }
+    if (s.sim && s.v === 6) { try { this.sim.load(s.sim); Object.assign(this.stats, s.stats); this.sim.rekord = Math.max(this.sim.rekord, this.stats.best || 0); this.nar.seen = new Set(s.seen); if (s.sim.done) this.sim.done = true; } catch { this.sim.reset(this.level.start.x, this.level.start.y); } }
     this.restY = this.sim.cy; this.applyOpt(); this.lagSnor();
   }
-  save() { if (this.sim.feather || this.klipp || this.sim.slukt) return; store.set({ v: 5, sim: this.sim.save(), stats: this.stats, seen: [...this.nar.seen], opt: this.opt, wins: this.wins, record: this.record }); }
+  save() { if (this.sim.feather || this.sim.slukt) return; store.set({ v: 6, sim: this.sim.save(), stats: this.stats, seen: [...this.nar.seen], opt: this.opt, wins: this.wins, record: this.record }); }
   applyOpt() { this.stum = false; $('ur').hidden = !this.opt.timer; this.snd.setVol(this.opt.vol); this.snd.setMusic(this.opt.music); this.nar.on = this.opt.voice; }
 
   restart() {
     this.sim.got.clear(); this.sim.found.clear(); this.sim.rekord = 0; this.sim.reset(this.level.start.x, this.level.start.y); this.stats = this.fresh(); this.dawn = 0; this.z = 0; this.landedCam = false; this.restY = 0; this.zoneI = 0;
     for (const p of this.sim.pegState) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, timer: 0, gone: 0 });
-    this.klump.bare = this.klump.asleep = false; this.cut = this.gift = this.klipp = this.gap = this.laer = null; this.visLaer(); $('kort').className = ''; $('svelg').className = ''; this.klump.reset(); for (const g of this.sim.gates) g.k = undefined; this.landT = 0; this.mutter = null; this.calm(); this.streak = 0; this.topGrip = 0; const keep = [...this.nar.seen].filter((k) => this.wins && k !== 'start' && !/^(l:|navn|k.$)/.test(k)); this.nar.seen = new Set(keep); this.save();
+    this.klump.bare = this.klump.asleep = false; this.cut = this.gift = this.gap = this.laer = this.nytt = null; this.pust = undefined; this.visLaer(); $('kort').className = ''; $('svelg').className = ''; this.klump.reset(); for (const g of this.sim.gates) g.k = undefined; this.landT = 0; this.mutter = null; this.calm(); this.streak = 0; this.topGrip = 0; const keep = [...this.nar.seen].filter((k) => this.wins && k !== 'start' && !/^(l:|navn|k.$)/.test(k)); this.nar.seen = new Set(keep); this.save();
   }
 
   // --- Styring -------------------------------------------------------------------------
@@ -89,9 +90,9 @@ class Game {
 
   events() {
     const s = this.sim, spark = [4, 2.0, 0.6], ev = s.events.splice(0);
-    let hits = 0, vis = null;
+    let hits = 0;
     for (const e of ev) {
-      this.laerHendelse(e); if (e.k === 'bilde') vis = { id: e.id, on: true };
+      this.laerHendelse(e);
       if (e.k === 'slukt') { this.startGap(); break; }
       if (this.oppeEvent(e)) continue;
       this.snd.k = s.half && ['grip', 'sprett', 'klask', 'gummi', 'treff'].includes(e.k) ? 1.55 : 1; // halve deg piper
@@ -128,12 +129,16 @@ class Game {
       else if (e.k === 'kanikke') { // for liten til dette: den tar i, ingenting skjer, og du ser hva som mangler
         this.klump.nei(0.35); this.snd.nei(0.35); if ((this.ikke = (this.ikke || 0) + 1) <= 3 || this.ikke % 8 === 0) { this.mangler = { t: 0 }; this.boble(); } this.nar.smaa(); for (let i = 0; i < 3; i++) this.burst(1, e.x + (Math.random() - 0.5) * 0.4, e.y - 0.25, { a: -1.57, sp: 1.2, v: 1.6, life: 0.4, c: [0.9, 1.0, 0.8], s: 0.05, t: 4 }); if (e.spool >= 0) this.turn[e.spool] = (this.turn[e.spool] || 0) + 0.3;
       }
+      else if (e.k === 'knirk') this.snd.knirk();
+      else if (e.k === 'brast') { this.snd.brast(); this.shake = Math.max(this.shake, 0.3); this.burst(22, e.x, e.y, { v: 3.4, life: 0.9, c: [0.5, 0.42, 0.3], s: 0.1, t: 4 }); this.nar.once('brast', 'Rotten boards. In fairness, they looked it.', 1); }
+      else if (e.k === 'snu') { this.snd.snu(e.opp); this.flash = Math.max(this.flash, 0.1); this.shake = Math.max(this.shake, 0.2); this.klump.flip(s.cx > 0 ? -1 : 1, 1, 0.45); this.snudT = this.time; this.ring({ x: e.x, y: e.y, nx: 0, ny: e.opp ? 1 : -1 }, 2.4); this.burst(34, e.x, e.y, { a: e.opp ? 1.57 : -1.57, sp: 1.4, v: 8, life: 0.7, c: e.opp ? [2.6, 0.9, 2] : [0.8, 2.6, 1.6], s: 0.04, t: 5 }); this.nar.once('snu', 'Up is now down. It is only a direction.'); }
+      else if (e.k === 'holdt') { this.snd.fast(); const K = this.klump; K.nei(0.5); K.hit(7, e.nx, e.ny); this.shake = Math.max(this.shake, 0.14); this.rumle(0.35, 120); this.burst(9, e.x - e.nx * 0.4, e.y - e.ny * 0.4, { v: 2.4, life: 0.35, c: [3, 1.5, 0.4], s: 0.02, t: 3 }); this.nar.once('holdt', 'It does not let go. Not while there is current in it.', 1); }
       else if (e.k === 'tomt') { this.snd.tomt(); this.klump.v2 += 2; this.burst(3, e.x, e.y - 0.25, { a: -1.57, sp: 0.8, v: 1, life: 0.3, c: [0.6, 0.6, 0.55], s: 0.05, t: 4 }); }
       else if (e.k === 'kall') { this.snd.kall(); if (e.auto) this.autoHel = true; }
       else if (e.k === 'hel') { // de to halvdelene smelter sammen
         const K = this.klump, a = K.kom ? K.kom.a + Math.PI : -Math.PI / 2; this.snd.hel(); K.hel(a); this.mangler = null; this.rumle(0.5, 120); this.slow = Math.max(this.slow, 0.06); this.shake = Math.max(this.shake, 0.12); this.ring({ x: e.x, y: e.y, nx: Math.cos(a), ny: Math.sin(a) }, 1.3); this.ring({ x: e.x, y: e.y, nx: 0, ny: 1 }, 0.8, true); this.burst(20, e.x, e.y, { v: 4, life: 0.7, c: [0.9, 1.6, 0.4], s: 0.045, t: 5 }); if (e.air) { K.flap = 1; K.flip(s.p.vx < 0 ? -1 : 1, 1, 0.5); } if (this.autoHel) { this.autoHel = false; this.nar.once('autohel', 'New area, whole blob. The rest of you caught up by itself.', 1); }
       }
-      else if (e.k === 'knapp') { const b = s.buttons.find((q) => q.id === e.id); this.snd.knapp(e.on); if (['a', 'b', 'e', 'i'].includes(e.id)) this.snd.luke(); if (['g', 'h'].includes(e.id)) { this.snd.snu(e.on === (e.id === 'g')); this.flash = Math.max(this.flash, 0.1); this.nar.once('snu', 'Up is now down. It is only a direction.'); } if (e.on) this.burst(10, e.x, e.y - 0.1, { a: 1.57, sp: 2.6, v: 2.4, life: 0.5, c: hex(b.farge).map((v) => v * 2), s: 0.035, t: 5 }); vis = e; }
+      else if (e.k === 'knapp') { const b = s.buttons.find((q) => q.id === e.id); this.snd.knapp(e.on); if (s.dev.some((q) => q.knapp === e.id && Math.abs(q.bb[1] - s.cy) < 16)) this.snd.luke(); if (e.on) this.burst(10, e.x, e.y - 0.1, { a: 1.57, sp: 2.6, v: 2.4, life: 0.5, c: hex(b.farge).map((v) => v * 2), s: 0.035, t: 5 }); }
       else if (e.k === 'takt') { const d = Math.min(...s.dev.filter((q) => q.takt !== undefined).map((q) => Math.abs((q.bb[1] + q.bb[3]) / 2 - s.cy))); if (d < 11) this.snd.takt(e.n, 1 - d / 14); }
       else if (e.k === 'seil') { this.snd.seil(); this.klump.hit(6, 0, 1); }
       else if (e.k === 'rives') this.nar.once('rives', 'You were falling too fast. A parachute has to open before you need it.');
@@ -156,13 +161,13 @@ class Game {
       else if (e.k === 'skutt') this.shake = 0.4;
       else if (e.k === 'knekk') { this.snd.snap(); this.burst(18, e.x, e.y, { v: 5, life: 0.6, c: [1.6, 0.6, 0.2], s: 0.025, t: 3 }); this.nar.once('knekk', 'Rust is just iron that gave up.'); }
       else if (e.k === 'smell') { this.snd.pop(); this.burst(22, e.x, e.y + 1, { v: 5, life: 0.6, c: [1.6, 0.35, 0.4], s: 0.04, t: 5 }); }
+      else if (e.k === 'glimt') { this.snd.stjerne(2); this.burst(14, e.x, e.y, { v: 3.6, life: 0.6, c: [3, 2, 0.8], s: 0.03, t: 6 }); this.klump.joy = Math.max(this.klump.joy, 0.6); }
       else if (e.k === 'dun') { this.snd.dun(); this.burst(26, e.x, e.y, { v: 2.6, life: 2.2, c: [1.5, 1.35, 1.1], s: 0.05, t: 5 }); this.burst(22, e.x, e.y, { v: 5.5, life: 0.9, c: [3.2, 2.1, 0.7], s: 0.035, t: 6 }); this.klump.joy = Math.max(this.klump.joy, 1); this.nar.dun(s.got.size); this.flash = 0.12; this.hud(true); this.slow = 0.08; this.rumle(0.4, 180); this.ring({ x: e.x, y: e.y, nx: 0, ny: 1 }, 1.4, true); if (s.got.size === 12) this.toast('Twelve feathers: one more hop in the air'); if (s.got.size === this.level.dun.length) this.toast('Every feather. Someone is going to be very happy'); }
       else if (e.k === 'ror') { this.snd.snap(); this.nar.pipe(); this.pipeFrom = e.y; }
       else if (e.k === 'ut') { this.snd.gun(); this.shake = 0.5; this.burst(26, e.x, e.y, { a: e.a, v: 6, life: 0.9, c: e.id === 'strom' ? [1, 1.6, 3] : [0.4, 0.5, 0.55], s: e.id === 'strom' ? 0.05 : 0.16, t: e.id === 'strom' ? 5 : 4 }); }
       else if (e.k === 'reir') this.nest();
       else if (e.k === 'landet') this.landed(e.v);
     }
-    if (vis) this.startKnapp(vis);
     this.snd.k = 1; while ((this.plopp || 0) < (this.klump.plopp || 0)) this.snd.bit(this.plopp++);
   }
 
@@ -178,19 +183,19 @@ class Game {
   }
 
   nest() { this.mode = 'reir'; document.body.dataset.mode = 'reir'; const E = this.level.end, left = this.sim.cx < E.x, n = this.sim.got.size + 1; this.sim.antall = n; this.gift = { t: 0, klar: 18, n, wing: 0, x: E.x + (left ? 0.75 : -0.75), y: E.y - 0.1 }; this.nar.quiet(); this.snd.bird(); }
-  leap() { this.sim.feather = true; this.sim.featherT = 0; this.sim.landed = false; this.linjer = 0; $('fall').classList.remove('vis'); this.sim.grip = null; this.sim.launch = 0; this.mode = 'fjaer'; document.body.dataset.mode = 'fjaer'; this.klump.bare = true; this.landT = 0; this.nar.quiet(); this.credits = this.makeCredits(); this.newRecord(); store.set({ v: 5, opt: this.opt, wins: this.wins + 1, record: this.record, seen: [...this.nar.seen] }); }
+  leap() { this.sim.feather = true; this.sim.featherT = 0; this.sim.landed = false; this.linjer = 0; $('fall').classList.remove('vis'); this.sim.grip = null; this.sim.launch = 0; this.mode = 'fjaer'; document.body.dataset.mode = 'fjaer'; this.klump.bare = true; this.landT = 0; this.nar.quiet(); this.credits = this.makeCredits(); this.newRecord(); store.set({ v: 6, opt: this.opt, wins: this.wins + 1, record: this.record, seen: [...this.nar.seen] }); }
   // Rekorden føres for hver modus. Har du vært innom Lett, teller turen som Lett
   get mode2() { return this.stats.easy ? 'lett' : 'hard'; }
   newRecord() { const k = this.mode2; this.record[k] = Math.min(this.record[k] || Infinity, this.stats.time); }
   setEasy(on) { this.opt.easy = this.sim.easy = on; if (on) this.stats.easy = true; else if (this.stats.time < 5) this.stats.easy = false; this.sim.ports(); }
   makeCredits() {
     const s = this.stats, n = this.sim.antall;
-    return [[236, 'It took you', tid(s.time)], [209, 'You jumped', s.jumps === 1 ? 'once' : `${s.jumps} times`], [182, s.falls ? 'You fell' : 'You did not fall', s.falls ? `${s.falls === 1 ? 'once' : `${s.falls} times`}, ${Math.round(s.fallen)} metres in all` : 'Not once. Who are you?'], [155, s.worst > 5 ? 'The worst one was' : 'The worst part was waiting', s.worst > 5 ? `${Math.round(s.worst)} metres` : 'for the pendulum'], [128, 'Feathers returned', n === 1 ? 'one' : n === 25 ? 'every single one' : `${n} of 25`], [100, 'Lifted by', n === 1 ? 'stubbornness' : ['', 'optimism', 'most of a wing', 'two good wings', 'everything it had lost'][this.sim.grad]], [70, 'feather', '1. something you lose'], [42, 'feather', '2. something you give back']];
+    return [[Y(236), 'It took you', tid(s.time)], [Y(209), 'You jumped', s.jumps === 1 ? 'once' : `${s.jumps} times`], [Y(182), s.falls ? 'You fell' : 'You did not fall', s.falls ? `${s.falls === 1 ? 'once' : `${s.falls} times`}, ${Math.round(s.fallen)} metres in all` : 'Not once. Who are you?'], [Y(155), s.worst > 5 ? 'The worst one was' : 'The worst part was waiting', s.worst > 5 ? `${Math.round(s.worst)} metres` : 'for the pendulum'], [Y(128), 'Feathers returned', n === 1 ? 'one' : n === 25 ? 'every single one' : `${n} of 25`], [Y(100), 'Lifted by', n === 1 ? 'stubbornness' : ['', 'optimism', 'most of a wing', 'two good wings', 'everything it had lost'][this.sim.grad]], [70, 'feather', '1. something you lose'], [42, 'feather', '2. something you give back']];
   }
   landed(v) {
     this.landedCam = true; this.mode = 'slutt'; document.body.dataset.mode = 'hjem'; this.landT = 0; this.wins++; this.opt.tut = this.opt.tutValgt = false; this.bryter(); this.klump.gold = true; this.sim.p.vx = 0; const g = this.sim.grad; if (g < 2) { this.snd.slam(0.7); this.shake = 0.7; this.burst(30, this.sim.cx, this.sim.cy, { a: 1.57, v: 5, life: 0.9, c: [0.5, 0.45, 0.4], s: 0.15, t: 4 }); this.klump.hit(24, 0, 1, { n: 34 }); } else this.snd.dun();
     const n = this.sim.antall; $('slutt').querySelector('h2').textContent = ['One feather. One very short thank you.', 'It flew. Nobody said how.', 'Blobs can fly. With a little help.', 'Best friends, by any measure.', 'Birds of a Feather.'][g];
-    $('sluttstat').textContent = `${this.stats.easy ? 'Easy' : 'Hardcore'} · ${tid(this.stats.time)} · ${this.stats.falls} ${this.stats.falls === 1 ? 'fall' : 'falls'} · ${n} of 25 feathers · ${this.sim.found.size} of ${SNARVEIER} shortcuts${this.wins > 1 ? ` · record ${tid(this.record[this.mode2])}` : ''}`; $('mer').textContent = ['Bring it more feathers. It flies better, and it says more.', 'A few more feathers, and it might even steer.', 'It flies well. It has seen the sky with all its feathers, though. Once.', 'So close to all of them. It would never mention it.', ''][g];
+    $('sluttstat').textContent = `${this.stats.easy ? 'Lame' : 'Hardcore'} · ${tid(this.stats.time)} · ${this.stats.falls} ${this.stats.falls === 1 ? 'fall' : 'falls'} · ${n} of 25 feathers · ${this.sim.found.size} of ${SNARVEIER} shortcuts${this.wins > 1 ? ` · record ${tid(this.record[this.mode2])}` : ''}`; $('mer').textContent = ['Bring it more feathers. It flies better, and it says more.', 'A few more feathers, and it might even steer.', 'It flies well. It has seen the sky with all its feathers, though. Once.', 'So close to all of them. It would never mention it.', ''][g];
     this.kart(klokke);
   }
 
@@ -202,23 +207,23 @@ class Game {
     const run = this.mode !== 'pause';
     this.r.camera(this.cam, this.r.canvas.clientWidth / Math.max(1, this.r.canvas.clientHeight));
     if (run) {
-      this.read(); if (this.klipp) this.klippStep(raw); if (this.gap) this.gapStep(raw); this.igjen(raw); this.laerStep(raw); if (!this.klipp?.frys) this.acc += dt; let n = 0;
+      this.read(); this.omraadeStep(raw); if (this.gap) this.gapStep(raw); this.igjen(raw); this.laerStep(raw); this.acc += dt; let n = 0;
       while (this.acc >= P.H && n < 24) { s.step(); this.acc -= P.H; n++; if (this.tap || this.tapE) { this.tap = this.tapE = false; this.read(); } } // et kjapt trykk varer minst ett steg
       this.rate = Math.abs(s.vis.vs) * 0.3;
       this.events(); this.height(); this.umbrella(); this.klump.update(s, dt); if (this.klump.klikk) { this.klump.klikk = false; this.snd.klikk(); this.ring({ x: s.cx, y: s.cy + 0.1, nx: 0, ny: 1 }, 0.7); } this.track(dt);
     }
     if (this.cut) this.introStep(raw); if (this.mode === 'reir' && this.gift) this.giftStep(raw); if (this.mode === 'slutt') this.hjemStep(raw);
-    if (this.cut) this.introCam(); else if (this.klipp) this.klippCam(raw); else if (this.mode === 'slukt') this.gapCam(); else this.camera(raw); this.snorStep(raw); if (run && !this.cut) { this.mutterStep(raw); this.fallmeter(); this.sammenlign(); if (s.feather && this.mode === 'fjaer') this.flukt(raw); } this.follow(raw);
+    if (this.cut) this.introCam(); else if (this.mode === 'slukt') this.gapCam(); else this.camera(raw); this.snorStep(raw); if (run && !this.cut) { this.mutterStep(raw); this.fallmeter(); this.sammenlign(); if (s.feather && this.mode === 'fjaer') this.flukt(raw); } this.follow(raw);
     if (run) this.nar.update(raw, this);
     this.draw(run ? dt : 0); this.pek(raw);
     this.perf(raw);
   }
 
   track(dt) {
-    const s = this.sim, y = s.cy; if (this.klipp) return;
+    const s = this.sim, y = s.cy;
     if (this.playing && !s.feather) this.stats.time += dt;
     let zi = 0; ZONES.forEach((z, i) => { if (y > z.y) zi = i; });
-    if (zi !== this.zoneI) { if (zi > this.zoneI && s.still > 0.1 && this.playing) { this.zoneI = zi; const z = ZONES[zi]; (this.stats.split ||= {})[zi] ??= this.stats.time; if (!this.nar.seen.has('navn' + z.id)) { this.nar.seen.add('navn' + z.id); this.hud(); this.startOmraade(zi); return; } this.nar.zone(z.id); } else if (zi < this.zoneI) { this.zoneI = zi; if (this.playing && !s.feather && !s.grip && s.top - y > 9) this.toast(`${ZONES[zi].name}. Again.`); } }
+    if (zi !== this.zoneI) { if (zi > this.zoneI && s.grip && this.playing) { this.zoneI = zi; const z = ZONES[zi]; (this.stats.split ||= {})[zi] ??= this.stats.time; if (!this.nar.seen.has('navn' + z.id)) { this.nar.seen.add('navn' + z.id); this.hud(); this.nyttOmraade(zi); return; } this.nar.zone(z.id); } else if (zi < this.zoneI) { this.zoneI = zi; if (this.playing && !s.feather && !s.grip && s.top - y > 9) this.toast(`${ZONES[zi].name}. Again.`); } }
     if (!s.feather && s.still > 0.25) {
       const fall = this.restY - y;
       if (fall > 4.5 && this.playing) { this.stats.falls++; this.stats.fallen += fall; this.stats.worst = Math.max(this.stats.worst, fall); this.streak = 0; this.topGrip = y; this.nar.fell(fall); this.hud(true); }
@@ -227,7 +232,7 @@ class Game {
     } else if (y > this.restY) this.restY = Math.max(this.restY, s.grip ? y : this.restY);
     if (s.feather) { const c = this.credits.find((q) => y < q[0] && y > q[0] - 11 && !q.done); if (c) { c.done = true; this.credit(c); } }
     this.saveT = (this.saveT || 0) + dt; if (this.saveT > 1.5) { this.saveT = 0; if (this.playing) this.save(); }
-    const Y = this.cam.y, lys = ((Y > (s.feather ? 82 : 96) && Y < 126) || (Y > 149 && Y < (s.feather ? 188 : 184))); if (lys !== this.lys) { this.lys = lys; document.body.classList.toggle('lys', lys); }
+    const cy = this.cam.y, lys = (cy > Y(s.feather ? 82 : 96) && cy < Y(126)) || (cy > Y(149) && cy < Y(s.feather ? 188 : 184)); if (lys !== this.lys) { this.lys = lys; document.body.classList.toggle('lys', lys); }
     this.hud();
   }
 
@@ -254,13 +259,14 @@ class Game {
     if (this.landedCam) { const k = glatt((this.landT - 1) / 2.5); td = (12 + 9 * k) * wide; ty = 1.6 + 2.2 * k; tx = s.cx * 0.6 - 2.9 * k; }
     if (this.look) { this.pan.x = clamp(this.pan.x + this.pan.vx * dt * 15, -9, 9); this.pan.y = clamp(this.pan.y + this.pan.vy * dt * 18, -22, 26); tx = s.cx * 0.4 + this.pan.x; ty = Math.max(6, s.cy + 3 + this.pan.y); td = 34 * wide; } else this.pan.x = this.pan.y = 0;
     if (this.zoneI >= 4 && !s.feather) td *= 1.05; if (!s.feather && this.mode === 'spill') { td += 4.5 * this.hoyt; ty -= 0.8 * this.hoyt; }
+    if (this.pust !== undefined && this.mode === 'spill') { const u = this.pust / 5, k = Math.sin(clamp(u, 0, 1) * Math.PI) ** 2; td += 3.2 * k; ty += 0.7 * k; } // nytt område: kameraet puster ut mens du spiller videre
     if (this.mode === 'spill' || this.mode === 'pause') { [tx, ty, td] = this.utsyn(tx, ty, td, dt, asp); [tx, ty, td] = this.laerCam(tx, ty, td, dt, asp); }
     const k = this.titleK; tx = tx * (1 - k) - (asp < 1.2 ? 8.6 : 11) * k; ty = ty * (1 - k) + (asp < 1 ? 3.2 : 4.5) * k; td = td * (1 - k) + Math.max(21.5, 16.6 / asp) * k;
     c.bx ??= tx; c.by ??= ty; const q = (r) => 1 - Math.exp(-dt * r), far = Math.abs(ty - c.by);
     if (far > 40) { c.bx = tx; c.by = ty; }
     c.bx += (tx - c.bx) * q(4.2); c.by += (ty - c.by) * q(4.6 + far * 1.3); c.dist += (td - c.dist) * q(2.2); if (this.punch) { c.dist -= Math.min(0.5, this.punch * 0.5); this.punch = 0; } if (this.dip) { c.by -= this.dip * 0.2; this.dip = 0; }
     this.shake *= Math.exp(-dt * 7); const m = this.opt.shake ? this.shake : 0, t = this.time;
-    c.x = c.bx + Math.sin(t * 61) * m * 0.35; c.y = c.by + Math.sin(t * 73 + 1) * m * 0.35; c.roll = Math.sin(t * 47) * m * 0.012 + (s.grip && !this.look ? Math.sin(t * 0.55) * 0.011 * this.hoyt * (s.cy < 232 ? 1 : 0.4) : 0);
+    c.x = c.bx + Math.sin(t * 61) * m * 0.35; c.y = c.by + Math.sin(t * 73 + 1) * m * 0.35; c.roll = Math.sin(t * 47) * m * 0.012 + (s.grip && !this.look ? Math.sin(t * 0.55) * 0.011 * this.hoyt * (s.cy < Y(232) ? 1 : 0.4) : 0);
     c.ox = Math.sin(t * 0.21) * 0.35 - c.bx * 0.06; c.oy = 0.9 + Math.sin(t * 0.17) * 0.2;
     if (this.done0 !== s.done) this.done0 = s.done;
     this.dawn += ((s.done ? 1 : 0) - this.dawn) * q(0.5); this.z += ((s.feather ? 2.6 : 0) - this.z) * q(1.2); this.flash *= Math.exp(-dt * 3);
@@ -271,9 +277,9 @@ class Game {
     for (const m of s.magnets) { const o = s.magPos(m), d = Math.hypot(o.x - s.cx, o.y - s.cy); if (d < 11 && s.magnetState(m)) mg = Math.max(mg, 1 - d / 11); if (m.gun) { const st = s.magnetState(m); if (st && !m.was && d < 12) this.snd.gun(); m.was = st; } }
     this.gust = [0, 0]; for (const q of s.winds) if (s.cy > q.y0 - 3 && s.cy < q.y1 + 3) { const g = s.windState(q), d = Math.max(0, q.x0 - s.cx, s.cx - q.x1); w = Math.max(w, g * Math.max(0, 1 - d / 6) ** 2 * (q.opp ? 1 : 0.6)); this.gust = [q.vx * g, q.vy * g]; }
     for (const g of s.level.gears) if (g.motion.kind === 'tick') { const n = Math.floor(s.t / g.motion.period); if (n !== g.was) { g.was = n; const d = Math.hypot(g.x - s.cx, g.y - s.cy); if (d < 13 && this.mode !== 'pause') this.snd.tick(1 - d / 13); } }
-    if (s.cy > 84 && s.cy < 170 && Math.random() < dt * 0.06) this.snd.fjernfugl(); if (s.cy > 189 && s.cy < 210) { const f = s.felt(s.p, s.t); this.gust = [0, f[1] > 0 ? 5 : -1.5]; }
+    if (s.cy > Y(84) && s.cy < Y(170) && Math.random() < dt * 0.06) this.snd.fjernfugl(); if (s.cy > Y(189) && s.cy < Y(211)) { const f = s.felt(s.p, s.t); this.gust = [0, f[1] > 0 ? 5 : -1.5]; }
     this.vind = (this.vind || 0) + ((s.feather ? 0.6 : w) - (this.vind || 0)) * Math.min(1, dt * 1.6); // vinden kommer og går mykt, og høres bare i nærheten
-    this.snd.update({ dt, speed: sp, wind: this.vind, rain: this.regn || 0, skjerm: clamp(this.klump.par, 0, 1), magnet: mg, pipe: !!s.pipe, held: s.charging, rate: this.rate || 0, stress: this.heat(), zone: this.zoneI, hoyde: this.cut ? 0 : s.cy, feather: s.feather });
+    this.snd.update({ dt, speed: sp, wind: this.vind, rain: this.regn || 0, skjerm: clamp(this.klump.par, 0, 1), magnet: mg, pipe: !!s.pipe, held: s.charging, rate: this.rate || 0, stress: this.heat(), zone: this.zoneI, rom: this.cut ? 0 : clamp((s.cy - Y(208)) / 25, 0, 1), feather: s.feather });
     for (const b of this.birds) {
       b.t += dt; const d = Math.hypot(b.x - s.cx, b.y - s.cy);
       if (b.st === 'sitt' && d < 2.0) { b.st = 'fly'; b.t = 0; b.vx = b.x < s.cx ? -3 : 3; b.vy = 4; b.dir = Math.sign(b.vx); if (this.playing) this.snd.bird(); }
@@ -297,7 +303,7 @@ class Game {
     // Snellene: spinner når du slynger deg, lyser når du er nær nok til å gripe
     let reach = -1; if (s.grip) reach = s.bakkesnelle(); else if (!s.sling && !s.sq && !s.pipe) reach = s.reach();
     s.spools.forEach((p, i) => {
-      if (!near(p.y, 13) || (this.cut?.t < 19 && p.y > 118)) return; // ballongene er ikke med i filmen
+      if (!near(p.y, 13) || (this.cut?.t < 19 && p.y > Y(118))) return; // ballongene er ikke med i filmen
       s.spoolPos(i, s.t, q); this.spin[i] = (this.spin[i] || 0) * Math.exp(-dt * 1.3); this.turn[i] = (this.turn[i] || 0) + this.spin[i] * dt; const mine = s.sling?.id === i, stretch = mine ? s.charge : 0, vri = p.vri = (p.vri || 0) + ((mine && s.sling.ph === 1 ? Math.floor(s.charge * 3 + 1e-6) * 0.7 + s.charge * 0.5 : 0) - (p.vri || 0)) * (1 - Math.exp(-dt * (mine ? 26 : 9))); // snella skrus bakover, hakk for hakk
       if (p.look === 'pendel') it('pendel', mat(q[0], q[1], -0.2, s.motionAngle(p.motion))); if (p.look === 'drage') it('drage', mat(q[0], q[1], 0, Math.sin(t * 0.9) * 0.05));
       it('snelle', mat(q[0] - (mine ? Math.cos(s.ang) * 0.05 * stretch : 0), q[1] - (mine ? Math.sin(s.ang) * 0.05 * stretch : 0), 0, this.turn[i] + vri, 1 + 0.06 * stretch));
@@ -308,6 +314,7 @@ class Game {
     this.pressa(it, near, t);
     this.level.magnets.forEach((q) => { if (!near(q.y)) return; const m = q.motion ? { ...q, ...s.magPos(q) } : q; if (q.kran) it('katt', mat(m.x, 32.55, 0)); const st = s.magnetState(m), cyc = (m.cycle || [[1, 1]]).reduce((a, c) => a + c[1], 0), ph = (s.t + (m.phase || 0)) % cyc, ch = m.gun ? clamp((ph - cyc + 0.9) / 0.9, 0, 1) : 0; it('magnet', mat(m.x, m.y, 0)); const on = st !== 0; it('magnetring', mat(m.x, m.y, 0, 0, on ? 1.05 + Math.sin(t * 40) * 0.03 : 1), m.gun ? [1, 0.12, 0.25, 1] : m.naar ? [0.6, 0.45, 1, 1] : [1, 0.5, 0.12, 1], [on ? 6 : ch * 3 * (0.5 + 0.5 * Math.sin(t * 40)) - 0.75, 0, 0, 1]); });
     // Dunfjærene gløder, drysser litt gull og lener seg mot deg når du kommer nær
+    for (const d of this.level.dun) if (s.got.has(d.id) && near(d.y)) { const w = clamp((s.t - (s.glimt[d.id] ?? -9)) / 2.5, 0, 1); for (let i = 0; i < 3; i++) { const a = t * 1.1 + i * 2.094, r = 0.26 + 0.06 * Math.sin(t * 1.7 + i); it('prikk', mat(d.x + Math.cos(a) * r, d.y + Math.sin(a) * r, 0, 0, 0.034 * w), [1, 0.82, 0.45, 1], [1.5, 0, 0, 0.7 * w]); } }
     this.dunlys = []; for (const d of this.level.dun) if (!s.got.has(d.id) && near(d.y)) {
       const dx = s.cx - d.x, dy = s.cy - d.y, l = Math.hypot(dx, dy) || 1, n = clamp(1 - (l - 0.8) / 4.2, 0, 1), k = n * n * (3 - 2 * n), puls = 0.5 + 0.5 * Math.sin(t * 2.1 + d.id), z = 1.08 + 0.05 * puls + 0.16 * k;
       const x = d.x + (dx / l) * 0.3 * k, y = d.y + (dy / l) * 0.3 * k + Math.sin(t * 1.4 + d.id) * 0.12;
@@ -338,7 +345,7 @@ class Game {
       // Siktelinjen
       if (s.charging) this.sikte(it, t);
     }
-    this.lading(it, t, dt); this.tegnKlipp(it, t); this.tegnLaer(it, t); this.skimmer(dt); this.halvboble();
+    this.lading(it, t, dt); this.tegnLaer(it, t); this.skimmer(dt); this.halvboble();
     this.beads(it, dt); this.nett(it, near, t, dt); this.savn(it, dt);
     this.rings = this.rings.filter((r) => (r.t += dt) < 0.45);
     for (const r of this.rings) { const u = r.t / 0.45, e = 1 - (1 - u) ** 3, z = 0.25 + r.size * e; it('trykk', mat(r.x, r.y, 0.05, r.a, z, z, z), r.gold ? [1, 0.75, 0.2, 1] : [1, 0.97, 0.88, 1], [r.gold ? 1.6 : 0.2, 0, 0, (1 - u) ** 1.5 * 0.7]); }
@@ -346,7 +353,7 @@ class Game {
     for (const g of s.shapes) if (g.mat === 'gummi' && near(g.pivot[1], 15)) { const h = Math.min(dt, 0.033); g.sv = (g.sv || 0) + (-(g.sq || 0) * 420 - (g.sv || 0) * 9) * h; g.sq = clamp((g.sq || 0) + g.sv * h, -0.55, 0.45); if (s.sq?.id === g.id && !s.sq.slam) { g.sq = (-s.sq.D * (s.sq.c ?? 0)) / s.sq.high; g.sv = 0; } it('gummi' + g.id, mat(g.pivot[0], g.pivot[1], 0, 0, 1 - g.sq * 0.25, 1 + g.sq, 1), Array(3).fill(s.pads[g.id] ? 0.72 : 1).concat(1)); } // en brukt trampolin blekner til du får feste igjen
     this.hints(it, near, dt);
     this.wires(geo, near);
-    const e = envAt(this.cut?.t > 5.4 && this.cut.t < 10.8 ? 118 : this.cam.y, this.dawn * (s.feather || this.mode === 'slutt' ? 1 : 0.4));
+    const e = envAt(this.cut?.t > 5.4 && this.cut.t < 10.8 ? Y(118) : this.cam.y, this.dawn * (s.feather || this.mode === 'slutt' ? 1 : 0.4));
     const lamps = [...this.level.lamps].map((l) => ({ ...l, d: Math.abs(l.y - y0), c: l.neon ? l.c.map((v) => v * (this.neon ?? 1)) : l.c.map((v) => v * (1 - 0.6 * this.dawn)) })).filter((l) => l.d < 17).sort((a, b) => a.d - b.d).slice(0, 7);
     for (const m of this.level.magnets) if (s.magnetState(m) && near(m.y, 14)) lamps.push({ x: s.magPos(m).x, y: m.y, z: 0.9, R: 6, c: m.gun ? [4, 0.4, 0.9] : [3, 1.3, 0.3], halo: 1.2 });
     
@@ -370,16 +377,18 @@ class Game {
   devices(it, near, dt) {
     const s = this.sim, t = this.time, e = (r) => 1 - Math.exp(-dt * r);
     for (const g of s.shapes) {
-      if (g.knapp === undefined && g.takt === undefined && !g.rist && !g.smell) continue; const v = this.klipp?.hold !== undefined && this.klipp.hold === g.knapp ? g.k ?? 1 : s.passed.has(g.id) && g.rist && !s.easy ? 0 : g.off ? 0 : 1; g.k = (g.k ?? v) + (v - (g.k ?? v)) * e(g.smell && !v ? 34 : g.takt === undefined ? 9 : 20); const b = g.bb, [x, y] = g.pivot; if (y > this.cam.y + 15 || b[3] < this.cam.y - 15) continue;
+      if (g.knapp === undefined && g.takt === undefined && !g.rist && !g.smell && !g.felle) continue; const v = s.passed.has(g.id) && g.rist && !s.easy ? 0 : g.off ? 0 : 1; g.k = (g.k ?? v) + (v - (g.k ?? v)) * e(g.smell && !v ? 34 : g.takt === undefined ? 9 : 20); const b = g.bb, [x, y] = g.pivot; if (y > this.cam.y + 15 || b[3] < this.cam.y - 15) continue;
       if (g.mat === 'gummi') continue; const k = g.k, h = b[3] - b[1], w = b[2] - b[0];
-      if (g.look === 'sjalusi') it('dev' + g.id, mat(x, y + h * (1 - k) * 0.97, 0, 0, 1, Math.max(0.03, k), 1));
+      if (g.felle) { const n = (s.knak[g.id] || 0) / 0.5, r = n * 0.05; if (k > 0.985) it('dev' + g.id, mat(x + Math.sin(t * 71) * r, y - 0.09 * n, 0, Math.sin(t * 53) * r * 0.4, 1)); else for (const sd of [-1, 1]) { const a = -sd * 1.45 * (1 - k); it('dev' + g.id, mat(x + sd * (w / 2 - (Math.cos(a) * w) / 4), y - Math.abs(Math.sin(a) * w) / 4, 0, -a, 0.5, 1, 1)); } }
+      else if (g.look === 'sjalusi') it('dev' + g.id, mat(x, y + h * (1 - k) * 0.97, 0, 0, 1, Math.max(0.03, k), 1));
       else if (g.look === 'luke') for (const sd of [-1, 1]) { const q = Math.max(0.035, k) / 2; it('dev' + g.id, mat(x + sd * (w / 2) * (1 - q), y, 0, 0, q, 1, 1)); }
       else if (g.takt !== undefined) { const far = g.look === 'plate' ? 1.72 : 3.2, o = 1 - k; it('dev' + g.id, mat(x, y, -far * o, 0, 1 - 0.04 * o, 1, 1), [...mix([1, 1, 1], g.look === 'plate' ? [0.34, 0.36, 0.42] : [0.6, 0.62, 0.72], o), 1]); }
       else if (k > 0.02) it('dev' + g.id, mat(x, y, 0, 0, 1, k, 1));
     }
     for (const b of s.buttons) {
+      if (b.opp && near(b.y, 14)) for (let i = 0; i < 4; i++) { const u = (t * 0.7 + i / 4) % 1, c = hex(b.farge); it('merke', mat(b.x, b.y + b.opp * (0.35 + u * 1.7), 0.1, (b.opp * Math.PI) / 2, 0.75), [...c, 1], [1.3, 0, 0, Math.sin(u * Math.PI) * (s.oppned === (b.opp > 0) ? 0.25 : 0.95)]); }
       if (b.tak && near(b.y, 14)) { b.p = (b.p || 0) + ((s.lit[b.id] > 0 ? 1 : 0) - (b.p || 0)) * e(22); it('knapp' + b.id, mat(b.x, b.y + 0.22 + 0.13 * b.p, -0.35, 0, 1, -1, 1), [1, 1, 1, 1], [0.12 + 0.7 * b.p, 0, 0, 1]); }
-      const lit = s.lit[b.id] > 0, c = hex(b.farge); b.p = (b.p || 0) + ((lit ? 1 : 0) - (b.p || 0)) * e(22); if (this.klipp?.b !== b) b.f = clamp((b.f || 0) + dt * (lit ? 2.6 : -4), 0, 1);
+      const lit = s.lit[b.id] > 0, c = hex(b.farge); b.p = (b.p || 0) + ((lit ? 1 : 0) - (b.p || 0)) * e(22); b.f = clamp((b.f || 0) + dt * (lit ? 2.6 : -4), 0, 1);
       if (near(b.y, 14) && !b.tak) it('knapp' + b.id, mat(b.x, b.y - 0.22 - 0.13 * b.p, -0.35), [1, 1, 1, 1], [0.12 + 0.7 * b.p + (lit ? 0 : 0.1 * Math.sin(t * 3)), 0, 0, 1]);
       b.lys.forEach(([x, y], i) => { if (!near(y, 14)) return; const on = b.f * b.lys.length > i; it('prikk', mat(x, y, b.z + 0.05, 0, on ? 0.085 : 0.055), on ? [...c, 1] : [0.12, 0.13, 0.14, 1], [on ? 1.6 : 0, 0, 0, 1]); });
     }
@@ -397,13 +406,9 @@ class Game {
 
   // Nettet: åpningene er så brede som halve deg. Er du hel, trekker knutene seg sammen og gløder. Er du halv, slipper de deg
   nett(it, near, t, dt) {
-    const s = this.sim, g = s.locks.find((q) => q.rist); if (!g || !near(g.bb[1], 13)) return; const k = g.k ?? 1; if (k < 0.03) return;
+    const s = this.sim, g = s.shapes.filter((q) => q.rist).sort((p, q) => Math.abs(p.bb[1] - s.cy) - Math.abs(q.bb[1] - s.cy))[0]; if (!g || !near(g.bb[1], 13)) return; const k = g.k ?? 1; if (k < 0.03) return;
     const b = (this.nettB = (this.nettB ?? 0) + ((s.half ? 1 : 0) - (this.nettB ?? 0)) * (1 - Math.exp(-dt * 9))), y = (g.bb[1] + g.bb[3]) / 2, X = 9.7;
-    for (let i = -24; i < 5; i++) { const x = X + 0.47 + i * 0.94; if (Math.abs(x) > 13) continue; const d = Math.hypot(x - s.cx, y - s.cy), n = clamp(1.6 - d / 2.4, 0, 1), rod = n * (1 - b), z = k * (1 + 0.55 * rod - 0.18 * b) * (1 + 0.05 * rod * Math.sin(t * 30 + i)); it('knute', mat(x + (rod ? (s.cx - x) * 0.05 * rod : 0), y, 0.08, 0.06 * Math.sin(i * 7), z, z * (1 + 0.15 * rod), z), [...mix(mix([0.95, 0.88, 0.74], [1, 0.2, 0.1], rod), [0.55, 1, 0.62], b * (0.25 + 0.75 * n)), 1], [0.02 + 0.7 * rod + 0.4 * b * n, 0, 0, 1]); }
-    if (!s.half && !this.cut && Math.abs(s.cy - y) < 13 && s.cy < y) { // en liten gjenferdbaby viser hvem som slipper gjennom
-      const u = (t * 0.42) % 1, a = Math.sin(u * Math.PI) ** 0.6 * 0.62, Y = y - 1.7 + 3.3 * u, x = X + 0.05 * Math.sin(t * 3), c = [0.7, 1, 0.68, 1]; it('halv', mat(x, Y, 0.1, 0, 0.29, 0.29, 0.2), c, [0.35, 0, 0, a]); it('halv', mat(x, Y, 0.1, Math.PI, 0.29, 0.29, 0.2), c, [0.35, 0, 0, a]); for (const sd of [-1, 1]) it('oye', mat(x + sd * 0.11, Y + 0.03, 0.3, 0, 0.05, 0.08, 0.03), [1, 1, 1, 1], [0, 0, 0, a]);
-      for (const q of [0, 1, 2]) { const w = (u * 3 + q / 3) % 1; it('merke', mat(x, Y - 0.62 - q * 0.2, 0.1, Math.PI / 2, 0.28), c, [0.6, 0, 0, a * (1 - q * 0.28) * (0.5 + 0.5 * w)]); }
-    }
+    for (let i = -24; i < 5; i++) { const x = X + 0.47 + i * 0.94; if (Math.abs(x) > 13 || !s.shapes.some((q) => q.rist && Math.abs(q.bb[1] - g.bb[1]) < 0.1 && x > q.bb[0] && x < q.bb[2])) continue; const d = Math.hypot(x - s.cx, y - s.cy), n = clamp(1.6 - d / 2.4, 0, 1), rod = n * (1 - b), z = k * (1 + 0.55 * rod - 0.18 * b) * (1 + 0.05 * rod * Math.sin(t * 30 + i)); it('knute', mat(x + (rod ? (s.cx - x) * 0.05 * rod : 0), y, 0.08, 0.06 * Math.sin(i * 7), z, z * (1 + 0.15 * rod), z), [...mix(mix([0.95, 0.88, 0.74], [1, 0.2, 0.1], rod), [0.55, 1, 0.62], b * (0.25 + 0.75 * n)), 1], [0.02 + 0.7 * rod + 0.4 * b * n, 0, 0, 1]); }
   }
   // Det som mangler når du er halv: omrisset av hele deg, og en strøm fra den du la igjen
   savn(it, dt) {
@@ -418,19 +423,19 @@ class Game {
   pek(dt) {
     const b = this.bob; if (b) { b.t += dt; const p = this.r.project(this.klump.mid[0], this.klump.mid[1] + 0.75), e = $('boble'); e.style.left = `${p[0] * 100}%`; e.style.top = `${p[1] * 100}%`; if (b.t > 1.7) this.bob = null; }
   }
-  // Hold R i Easy: tilbake til der området begynte, med alt du har funnet
+  // Hold R i Lame: tilbake til der området begynte, med alt du har funnet
   igjen(dt) {
-    const on = this.mode === 'spill' && this.keys.has('KeyR'), h = $('holdr'); if (on && !this.opt.easy) { this.keys.delete('KeyR'); this.toast('Hardcore has no way back but down'); return; }
+    const on = this.mode === 'spill' && this.keys.has('KeyR'), h = $('holdr'); if (on && !this.opt.easy) { this.keys.delete('KeyR'); this.toast('Only big babies get to go back'); return; }
     this.hold = on ? this.hold + dt : 0; h.classList.toggle('vis', on); if (on) h.style.setProperty('--k', Math.min(1, this.hold / 0.8)); if (this.hold < 0.8) return;
     this.keys.delete('KeyR'); this.hold = 0; const s = this.sim, c = this.stats.check || this.level.start; s.reset(c.x, c.y + 0.1); this.klump.reset(); this.restY = c.y; this.flash = 0.2; this.lift = null; this.snd.portal(0.3); this.ring({ x: c.x, y: c.y, nx: 0, ny: 1 }, 1.4); this.save();
   }
   // Oversikten i pausemenyen: hvor langt du er kommet, og hvilke fjærer du har
   // Du stanget i nettet som hel: si hva som skal til, litt tydeligere for hver gang
-  nettet() { if (this.sim.half || this.time - (this.nettT ?? -99) < 6) return; this.nettT = this.time; const n = (this.nettN = (this.nettN || 0) + 1); this.nar.say(n === 1 ? 'The gaps are too narrow for all of you. Not for half of you.' : n === 2 ? 'Leave half of you behind with E. Jump out over the fan, hold ↑, and ride along.' : 'E on the platform, ↑ over the fan. The rest of you catches up once you are through.', 2); }
+  nettet() { if (this.sim.half || this.time - (this.nettT ?? -99) < 6) return; this.nettT = this.time; const n = (this.nettN = (this.nettN || 0) + 1); this.nar.once('nett', 'The gaps are too narrow for all of you.', 1); }
 
   // Regner det, kommer paraplyen fram. Den må lukkes når du slynger deg, reiser i rør eller henger under noe
   umbrella() {
-    const s = this.sim; const nett = s.locks.find((q) => q.rist); if (nett && !nett.off && ((s.grip?.kind === 'surf' && s.shapes[s.grip.shape] === nett && s.n[1] < 0) || (!s.grip && nett.bb[1] - s.p.y > 0 && nett.bb[1] - s.p.y < 0.36))) this.nettet();
+    const s = this.sim; const nett = s.shapes.filter((q) => q.rist).sort((p, q) => Math.abs(p.bb[1] - s.cy) - Math.abs(q.bb[1] - s.cy))[0]; if (nett && !nett.off && ((s.grip?.kind === 'surf' && s.shapes[s.grip.shape] === nett && s.n[1] < 0) || (!s.grip && nett.bb[1] - s.p.y > 0 && nett.bb[1] - s.p.y < 0.36))) this.nettet();
     if (s.p.sail && this.playing && Math.random() < 0.3) { const sd = Math.random() < 0.5 ? -1 : 1, q = this.klump.cupAt(sd * (0.75 + Math.random() * 0.2), 0.5, 0.1); this.r.emit({ x: q[0], y: q[1], vx: sd * 0.7 + s.p.vx * 0.4, vy: 2.2 + Math.random() * 1.4 + Math.max(0, s.p.vy), vz: 0, life: 0.45, c: [0.8, 0.92, 0.9], s: 0.013, t: 1 }); } // lufta som siver ut under kanten
     const e = envAt(this.cam.y, 0).pt; this.regn = e[0] === 1 && !s.feather && !s.done ? e[1] : 0;
     const K = this.klump, free = !s.sling && !s.pipe && !s.feather && !(s.grip?.kind === 'surf' && s.n[1] < 0.35), wet = this.regn > (K.wet ? 0.05 : 0.25); if (wet && !K.wet) this.nar.once('paraply', 'Birds do not use umbrellas. But then, they never asked.'); K.wet = wet;
@@ -452,13 +457,13 @@ class Game {
     const s = this.sim, t = this.time, on = s.onSecret, chance = (r) => dt > 0 && Math.random() < dt * r;
     if (on === 'vask' && chance(5)) this.burst(1, -14.6 + (Math.random() - 0.5) * 1.4, 1.95, { a: 1.57, sp: 0.6, v: 0.8, life: 1.1, c: [0.35, 0.4, 0.45], s: 0.1, t: 4 });
     for (const [x, y] of [[-3.6, 71.1], [6.2, 77.4]]) if (near(y) && chance(2.5)) this.burst(1, x, y, { a: 1.57, sp: 0.5, v: 1.3, life: 1.7, c: [0.3, 0.33, 0.38], s: 0.2, t: 4 });
-    for (const [x, y] of [[-9.7, 89.7], [10.5, 87.1], [-10.6, 101.7]]) if (near(y) && chance(0.12)) this.burst(3, x, y, { v: 2, life: 0.3, c: [1.5, 2.4, 4], s: 0.016, t: 3 });
+    for (const [x, y] of [[-9.7, Y(89.7)], [10.5, Y(87.1)], [-10.6, Y(101.7)]]) if (near(y) && chance(0.12)) this.burst(3, x, y, { v: 2, life: 0.3, c: [1.5, 2.4, 4], s: 0.016, t: 3 });
     for (const q of this.level.launchers) if (near(q.y)) {
       const ph = s.t % q.period, k = ph < 1.1 ? Math.min(1, ph / 0.08, (1.1 - ph) / 0.3) : 0, n = Math.floor(s.t / q.period); if (n !== q.was) { if (q.was !== undefined && dt > 0 && Math.abs(q.y - s.cy) < 7) this.snd.cuckoo(); q.was = n; }
       if (k > 0) this.bird(it, q.x, q.y - 0.55, 0.45 + k * 0.6, -1, null, 1.1);
     }
-    const f = this.level.secrets.find((q) => q.bird), ride = s.pipe?.id === f.id; let b = this.taxi ||= { x: f.pts[0][0], y: 108.4, away: 0 };
-    if (ride) { b.x = s.p.x; b.y = s.p.y + 0.35; b.away = 9; b.dir = s.p.vx > 0 ? 1 : -1; } else if (b.away > 0) { b.away -= dt; b.x += dt * 5; b.y += dt * 3; if (b.away <= 0) { b.x = f.pts[0][0]; b.y = 108.4; } }
+    const f = this.level.secrets.find((q) => q.bird), ride = s.pipe?.id === f.id; let b = this.taxi ||= { x: f.pts[0][0], y: Y(108.4), away: 0 };
+    if (ride) { b.x = s.p.x; b.y = s.p.y + 0.35; b.away = 9; b.dir = s.p.vx > 0 ? 1 : -1; } else if (b.away > 0) { b.away -= dt; b.x += dt * 5; b.y += dt * 3; if (b.away <= 0) { b.x = f.pts[0][0]; b.y = Y(108.4); } }
     if (near(b.y)) this.bird(it, b.x, b.y, -0.25, b.away > 0 ? b.dir : 1, b.away > 0 ? t * 15 : null, b.k = (b.k ?? 1.2) + ((b.away > 0 ? 2.1 : 1.2) - (b.k ?? 1.2)) * 0.12);
   }
 
@@ -514,15 +519,32 @@ async function boot() {
   const BRUK = new Set(['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyE', 'ShiftLeft', 'ShiftRight', 'KeyQ', 'KeyR']);
   const full = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
   // Bare Enter, eller et trykk på knappen nede til høyre, hopper over en film
-  const hopp = () => { if (g.mode === 'intro' && g.cut.t > 0.4) g.skipIntro(); else if (g.mode === 'slukt') g.skipGap(); else if (g.mode === 'klipp' && g.klipp.t > 0.25) g.sluttKlipp(); };
+  const hopp = () => { if (g.mode === 'intro' && g.cut.t > 0.4) g.skipIntro(); else if (g.mode === 'slukt') g.skipGap(); };
   $('hopp-over').onclick = hopp;
+  // Menyene: opp og ned bytter rad, venstre og høyre velger på raden. Enter på et valg starter eller fortsetter
+  const synlig = (el) => !el.hidden && el.offsetParent !== null;
+  const menytast = (e) => {
+    const S = { tittel: $('tittel'), pause: $('pause') }[g.mode]; if (!S || e.metaKey || e.ctrlKey || e.altKey) return false;
+    const rader = [...S.querySelectorAll('.valg, input[type=range], input[type=checkbox], .rad')]; if (g.mode === 'tittel' && synlig($('fullt0'))) rader.unshift($('fullt0'));
+    const el = document.activeElement, i = rader.findIndex((r) => r.contains(el)), rad = rader[i], y = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[e.code] || 0, x = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[e.code] || 0;
+    if (y) { const n = rader[i < 0 ? rader.length - 1 : clamp(i + y, 0, rader.length - 1)]; if (n !== rad) { (n.matches('input, button') ? n : n.querySelector('input:checked') || [...n.querySelectorAll('button')].find(synlig)).focus({ preventScroll: true }); g.snd.streif(); } return true; }
+    if (x && rad) {
+      if (rad.type === 'range') { if (e.code.startsWith('Arrow')) return false; if (x > 0) rad.stepUp(); else rad.stepDown(); rad.dispatchEvent(new Event('input')); return true; }
+      if (rad.type === 'checkbox') { if (rad.checked !== x > 0) rad.click(); return true; }
+      const L = [...rad.querySelectorAll('input, button')].filter((q) => q.type === 'radio' || synlig(q)), n = L[L.indexOf(el) + x]; if (n) { n.focus({ preventScroll: true }); if (n.type === 'radio') n.click(); else g.snd.streif(); }
+      return true;
+    }
+    if (x) return true;
+    if (e.code === 'Enter' && !e.repeat && (el === document.body || el?.matches('input'))) { $(g.mode === 'tittel' ? 'start' : 'fortsett').click(); return true; }
+    return false;
+  };
   addEventListener('keydown', (e) => {
-    if (['intro', 'slukt', 'klipp'].includes(g.mode)) { e.preventDefault(); if (g.klipp?.kind === 'knapp') { if (!e.repeat && g.klipp.t > 0.2) { g.sluttKlipp(); g.keys.add(e.code); } return; } if (e.code === 'Enter' && !e.repeat) hopp(); return; }
+    if (['intro', 'slukt'].includes(g.mode)) { e.preventDefault(); if (e.code === 'Enter' && !e.repeat) hopp(); return; }
     if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) { if (e.code === 'KeyF') { full(); return; } if (e.code === 'KeyM') { g.stum = !g.stum; g.snd.setVol(g.stum ? 0 : g.opt.vol); g.toast(g.stum ? 'Sound off' : 'Sound on'); return; } if (e.code === 'KeyH' && g.mode === 'spill') { g.nar.hint(g); return; } }
     if (e.key === 'Escape' || (e.code === 'KeyP' && !e.repeat)) { if (g.mode === 'pause') resume(); else g.pause(); return; }
-    if (!BRUK.has(e.code) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (menytast(e)) { e.preventDefault(); return; } if (!BRUK.has(e.code) || e.metaKey || e.ctrlKey || e.altKey) return;
     if (g.mode === 'pause' || g.mode === 'slutt' || g.mode === 'feil') return; // menyene bruker tastene selv
-    if (g.mode === 'tittel') { if (e.code === 'Space') return; e.preventDefault(); const v = ['KeyA', 'ArrowLeft'].includes(e.code), h = ['KeyD', 'ArrowRight'].includes(e.code); if (v || h) { $(v ? 'lett' : 'hard').checked = true; pick(); $('start').focus({ preventScroll: true }); } return; }
+    if (g.mode === 'tittel') return;
     e.preventDefault(); g.keys.add(e.code); if (e.code === 'Space' && !e.repeat) g.tap = true; if (['KeyE', 'ShiftLeft', 'ShiftRight'].includes(e.code) && !e.repeat) g.tapE = true;
   });
   addEventListener('keyup', (e) => g.keys.delete(e.code));
@@ -532,7 +554,7 @@ async function boot() {
   const del = $('dele'); del.addEventListener('pointerdown', (e) => { e.preventDefault(); g.touch.del = true; g.tapE = true; }); for (const q of ['pointerup', 'pointercancel', 'pointerleave']) del.addEventListener(q, () => { g.touch.del = false; });
   const resume = () => { g.calm(); g.mode = g.back || 'spill'; g.playing = true; g.snd.pause(false); g.snd.klikk([392, 587], 0.06); document.body.dataset.mode = g.mode; document.activeElement?.blur(); };
   const go = () => { $('start').classList.add('hopp'); g.begin(); document.activeElement?.blur(); };
-  const h = meter(g.sim.cy); if (g.stats.time > 5) { $('start').textContent = `Continue at ${h} m`; $('nytt').hidden = false; $('hvor').textContent = `${ZONES.findLast((z) => g.sim.cy > z.y).name} · ${g.sim.got.size} of ${level.dun.length} feathers · ${tid(g.stats.time)}`; } if (g.wins) $('under').textContent = `You have flown ${g.wins === 1 ? 'once' : g.wins + ' times'}. Record: ${['lett', 'hard'].filter((k) => g.record[k]).map((k) => `${tid(g.record[k])} (${k === 'lett' ? 'Easy' : 'Hardcore'})`).join(', ')}.`;
+  const h = meter(g.sim.cy); if (g.stats.time > 5) { $('start').textContent = `Continue at ${h} m`; $('nytt').hidden = false; $('hvor').textContent = `${ZONES.findLast((z) => g.sim.cy > z.y).name} · ${g.sim.got.size} of ${level.dun.length} feathers · ${tid(g.stats.time)}`; } if (g.wins) $('under').textContent = `You have flown ${g.wins === 1 ? 'once' : g.wins + ' times'}. Record: ${['lett', 'hard'].filter((k) => g.record[k]).map((k) => `${tid(g.record[k])} (${k === 'lett' ? 'Lame' : 'Hardcore'})`).join(', ')}.`;
   $('start').onclick = go; $('nytt').onclick = () => { g.restart(); go(); }; $('meny').onclick = () => g.pause(); $('fortsett').onclick = resume;
   let sure = 0; $('omstart').onclick = (e) => { if (!sure) { sure = 1; e.target.textContent = 'Sure? Everything is lost'; setTimeout(() => { sure = 0; e.target.textContent = 'Restart from the bottom'; }, 3000); return; } g.restart(); g.back = 'spill'; resume(); g.intro(); };
   $('igjen').onclick = () => { g.restart(); g.mode = 'spill'; document.body.dataset.mode = 'spill'; g.playing = true; g.nar.say('Again, then. This time you know who you are climbing to.'); };
@@ -542,16 +564,19 @@ async function boot() {
   $('fullt').hidden = $('fullt0').hidden = !document.fullscreenEnabled; document.addEventListener('fullscreenchange', visFull); visFull();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches && !store.get().opt) { g.opt.shake = false; $('rist').checked = false; }
   // Opplæringen kan skrus av og på fra forsida og fra pausen. Skrur du den på igjen, begynner den forfra
-  const tut = (e) => { g.opt.tut = e.target.checked; g.opt.tutValgt = true; g.bryter(); if (g.opt.tut) g.glemLaer(); g.save(); };
-  g.bryter(); $('tut').onchange = $('tut2').onchange = tut;
+  const tut = (e) => { g.opt.tut = e.target.id === 'tutav' ? false : e.target.checked; g.opt.tutValgt = true; g.bryter(); if (g.opt.tut) g.glemLaer(); g.save(); };
+  g.bryter(); $('tut2').onchange = tut; for (const q of ['tut', 'tutav']) $(q).onchange = (e) => { tut(e); paa(); g.snd.valg(q === 'tut' ? 'paa' : 'av'); };
   // Alt i menyene svarer med lyd. Før du har rørt noe, har ikke nettleseren lov til å spille
   const paa = () => { if (!g.snd.on) { g.snd.start(); g.applyOpt(); } };
   for (const e of document.querySelectorAll('input[type=checkbox]')) e.addEventListener('change', () => { paa(); g.snd.valg(e.checked ? 'paa' : 'av'); });
   for (const e of document.querySelectorAll('input[type=range]')) e.addEventListener('input', () => { paa(); g.snd.skyv(+e.value); });
   for (const e of document.querySelectorAll('.stor, .liten, .valg label, .bryter')) e.addEventListener('pointerenter', () => g.snd.streif());
   for (const e of document.querySelectorAll('.stor, .liten')) e.addEventListener('click', () => { paa(); if (e.classList.contains('stor')) g.snd.trykk(); else g.snd.klikk([392, 330], 0.07); });
-  // Easy og Hardcore står både på forsida og i pausen, og følger hverandre
-  const vis = () => { const e = g.opt.easy; $('lett').checked = $('lett2').checked = e; $('hard').checked = $('hard2').checked = !e; if (vis.e !== e) { vis.e = e; const h = $('modushjelp'), T = e ? 'Each floor closes behind you.' : 'You can fall all the way down.'; let n = 0; h.setAttribute('aria-label', T); h.className = ''; void h.offsetWidth; h.className = e ? 'trygg' : 'fall'; h.innerHTML = T.split(' ').map((o, i, A) => `<span class="${i === A.length - 1 ? 'siste' : ''}">${[...o].map((c, k) => `<i style="--n:${n++};--m:${k}">${c}</i>`).join('')}</span>`).join(' '); } };
+  // Hardcore og Lame står både på forsida og i pausen, og følger hverandre
+  const HJELP = { hard: 'Miss a jump and you fall. Sometimes all the way down.', lett: 'Floors close behind you. Nobody is impressed.', tut: 'Shows each move the first time you need it.', tutav: '← → roll, Space jump, E split in two. Off you go.' };
+  const hjelp = (id) => { const h = $('hjelp'); if (h.textContent === HJELP[id]) return; h.textContent = HJELP[id]; h.classList.remove('ny'); void h.offsetWidth; h.classList.add('ny'); };
+  const vis = () => { const e = g.opt.easy; $('lett').checked = $('lett2').checked = e; $('hard').checked = $('hard2').checked = !e; hjelp(e ? 'lett' : 'hard'); };
+  for (const id in HJELP) $(id).addEventListener('focus', () => hjelp(id));
   for (const q of ['lett', 'hard', 'lett2', 'hard2']) $(q).onchange = () => { g.setEasy(q.startsWith('lett')); paa(); g.snd.valg(q.slice(0, 4)); vis(); g.save(); }; vis();
   for (const e of document.querySelectorAll('input[type=range]')) { const f = () => e.style.setProperty('--f', `${e.value * 100}%`); e.addEventListener('input', f); f(); }
   document.body.dataset.mode = 'tittel'; $('start').focus({ preventScroll: true });

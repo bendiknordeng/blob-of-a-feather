@@ -1,11 +1,12 @@
 // Høyden: alt som tegnes over skyene, og alt som får deg til å kjenne hvor langt ned det er. Blandes inn i Game.
+import { Y } from './hoyde.js';
 import { mat } from './geo.js';
 import { ZONES } from './level.js';
 import { mul, rx } from './fugl.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), $ = (id) => document.getElementById(id), glatt = (u) => { const k = clamp(u, 0, 1); return k * k * (3 - 2 * k); };
 const hak = (n) => { const s = Math.sin(n * 127.1) * 43758.5; return s - Math.floor(s); };
 // Hva du er høyere enn nå
-const HOYERE = [[6, 'a giraffe'], [10, 'a diving tower'], [31, 'a blue whale, standing up'], [57, 'the Leaning Tower of Pisa'], [93, 'the Statue of Liberty'], [139, 'the Great Pyramid'], [169, 'the Washington Monument'], [228, 'the Golden Gate Bridge'], [250, 'any blob before you']];
+const HOYERE = [[6, 'a giraffe'], [10, 'a diving tower'], [31, 'a blue whale, standing up'], [57, 'the Leaning Tower of Pisa'], [93, 'the Statue of Liberty'], [139, 'the Great Pyramid'], [169, 'the Washington Monument'], [228, 'the Golden Gate Bridge'], [330, 'the Eiffel Tower'], [443, 'the Empire State Building'], [455, 'any blob before you']];
 
 
 export const oppe = {
@@ -13,7 +14,7 @@ export const oppe = {
   // En løs mutter ruller utfor. Så lenge tar det før den treffer bakken
   mutterStep(dt) {
     const m = this.mutter; if (!m) return; const t0 = m.t; m.t += dt; const at = (q) => t0 < q && m.t >= q; if (at(0.1)) this.snd.mutter(1);
-    if (m.y > 232) { if (at(2.6)) { this.toast('It is not coming down'); this.mutter = null; } return; }
+    if (m.y > Y(232)) { if (at(2.6)) { this.toast('It is not coming down'); this.mutter = null; } return; }
     if (at(0.6 + m.T)) { this.snd.mutter(clamp(1 - m.y / 330, 0.2, 1)); this.toast(`${m.T.toFixed(1)} seconds to the ground`); this.mutter = null; }
   },
   // Er du delt i to, følger bildet deg som vanlig, bare litt lenger unna. Er den andre halvdelen utenfor, ligger den i en boble i skjermkanten og peker dit den er
@@ -34,7 +35,7 @@ export const oppe = {
   },
   skimmer(dt) {
     const s = this.sim, e = $('skimmer'); this.skT = (this.skT || 0) - dt; if (this.skT <= 0 && s.grip) { this.skT = 0.25; this.pute = this.finnPute(); }
-    const q = this.pute; let on = false; if (q && this.mode === 'spill' && !this.klipp) { const [a, , b, top] = q.bb, [x0] = this.r.project(a, top), [x1, y] = this.r.project(b, top); on = y > 1.01; if (on) { const w = (x1 - x0) * innerWidth; e.style.width = `${w.toFixed(1)}px`; e.classList.toggle('portal', !!q.portal); e.style.transform = `translateX(${(x0 * innerWidth).toFixed(1)}px)`; } }
+    const q = this.pute; let on = false; if (q && this.mode === 'spill') { const [a, , b, top] = q.bb, [x0] = this.r.project(a, top), [x1, y] = this.r.project(b, top); on = y > 1.01; if (on) { const w = (x1 - x0) * innerWidth; e.style.width = `${w.toFixed(1)}px`; e.classList.toggle('portal', !!q.portal); e.style.transform = `translateX(${(x0 * innerWidth).toFixed(1)}px)`; } }
     if (this.skPaa !== on) { this.skPaa = on; e.classList.toggle('vis', on); }
   },
 
@@ -46,7 +47,7 @@ export const oppe = {
     if (on !== !!this.faller) { this.faller = on; e.classList.toggle('vis', on); }
   },
   // Skyggen av deg selv over jorda: svai i høyden, og blikket trekkes nedover
-  get hoyt() { return clamp((this.sim.cy - 60) / 190, 0, 1); },
+  get hoyt() { return clamp((this.sim.cy - Y(60)) / Y(190), 0, 1); },
 
   // --- Oppladningen ------------------------------------------------------------------------------------------
   // Siktet er bare starten av hoppet: dråper som renner ut dit du skal, fortere og varmere jo mer du har ladet
@@ -85,7 +86,7 @@ export const oppe = {
 
   drawOppe(it, near, t, dt) {
     const s = this.sim, L = this.level, y0 = this.cam.y, q = [0, 0], q2 = [0, 0], lys = (x, y, z, r, c, g = 1, a = 1) => it('prikk', mat(x, y, z, 0, r, r, r), [...c, 1], [g, 0, 0, a]), sjanse = (r) => dt > 0 && Math.random() < dt * r;
-    if (this.mutter && this.mutter.t < 2.4) { const m = this.mutter, u = Math.max(0, m.t - 0.35), op = m.y > 232; it('mutter', mat(m.x + m.d * (0.5 * Math.min(m.t, 0.35) + u * 0.9), op ? m.y + 0.2 + u * 0.7 : m.y - 0.05 - 4.9 * u * u, 0.25, t * 7), [1.3, 1.25, 1.1, 1], [0.1, 0, 0, 1]); }
+    if (this.mutter && this.mutter.t < 2.4) { const m = this.mutter, u = Math.max(0, m.t - 0.35), op = m.y > Y(232); it('mutter', mat(m.x + m.d * (0.5 * Math.min(m.t, 0.35) + u * 0.9), op ? m.y + 0.2 + u * 0.7 : m.y - 0.05 - 4.9 * u * u, 0.25, t * 7), [1.3, 1.25, 1.1, 1], [0.1, 0, 0, 1]); }
     if (y0 < 104) return;
     const rorer = dt > 0;
     // Gjessene
@@ -108,7 +109,8 @@ export const oppe = {
     const sape = (x, y, r, k = 1) => { const w = 0.05 * Math.sin(t * 3.1 + x); it('boble', mat(x, y, 0.05, 0, r * (1 + w), r * (1 - w), r), [0.7 + 0.3 * Math.sin(t + x), 0.85, 1, 1], [0.12, 0, 0, 0.2 * k]); it('bobleglans', mat(x, y, 0.05, 0.1 * Math.sin(t), r, r, r), [1, 0.95, 1, 1], [0.4, 0, 0, 0.8 * k]); };
     L.bobler.forEach((b, i) => { if (!near(b.y)) return; const g = s.bobT[i], k = g > 0 ? clamp(1 - g / 1.2, 0, 1) : 1; if (s.bo?.id !== i && k > 0.02) sape(b.x, b.y - 0.7 * (1 - k) + 0.06 * Math.sin(t * 1.7 + i), 0.7 * k); });
     if (s.bo) { const [x, y] = this.klump.mid, k = 1 - s.bo.t / 6.5; sape(x, y, (s.half ? 0.5 : 0.76) * (1 + (k < 0.25 ? 0.05 * Math.sin(t * 40) : 0)), k < 0.25 ? 0.5 + 0.5 * Math.sin(t * 30) : 1); }
-    L.tagger.forEach((g, i) => { if (near(g.y, 14)) { const p = s.taggPos(i, s.t); it('kaktus', mat(p[0], p[1], 0, 0.08 * Math.sin(t * 1.3 + i))); } });
+    L.tagger.forEach((g, i) => { if (near(g.y, 14)) { const p = s.taggPos(i, s.t), a = 0.08 * Math.sin(t * 1.3 + i), H = g.heng, bx = p[0] - Math.sin(a) * 0.62, by = p[1] + Math.cos(a) * 0.62, tx = H.x ?? p[0], l = Math.hypot(tx - bx, H.y - by); it('kaktus', mat(p[0], p[1], 0, a));
+      it(H.skinne ? 'snorbak' : 'snorbit', mat(bx, by, H.skinne ? 0 : -0.1, Math.atan2(bx - tx, H.y - by), 1, l, 1)); if (H.skinne || H.trinse) it('trinse', mat(tx, H.y, H.skinne ? -0.95 : -0.1, p[H.skinne ? 0 : 1] * -9)); } });
     for (const p of s.planeter) if (near(p.y, 18)) {
       s.place(p, s.t); const av = p.trekk !== undefined && !(s.lit[p.trekk] > 0); p.vk = (p.vk ?? 1) + ((av ? 0 : 1) - (p.vk ?? 1)) * Math.min(1, dt * 5); const m = 0.4 + 0.6 * p.vk; it('klode' + p.id, mat(p.cx, p.cy, 0, 0.05 * Math.sin(t * 0.5 + p.id)), [m, m, m * (1.25 - 0.25 * p.vk), 1]);
       if (p.vk > 0.1) for (let k = 0; k < 2; k++) { const u = (t * 0.35 + k / 2) % 1, r = (p.r + p.rekk * (1 - u)) * 2; it('halo', mat(p.cx, p.cy, -0.5, 0, r, r, 0.4), [0.5, 0.6, 1, 1], [-0.3, 0, 0, 0.16 * Math.sin(u * Math.PI) * p.vk]); }
@@ -117,16 +119,18 @@ export const oppe = {
     for (const g of L.ting) { if (g.kind === 'maane' || !near(g.y)) continue; if (g.kind === 'hull') { for (const [k, c] of [[1, [0.55, 0.25, 1]], [0.6, [1, 0.5, 0.9]]]) it('virvel', mat(g.x, g.y, -0.6 + k * 0.2, t * (4 - k * 2), k * 0.95, k * 0.95, 1), [...c, 1], [0.7, 0, 0, 1]); it('prikk', mat(g.x, g.y, -0.1, 0, 0.2, 0.2, 0.1), [0, 0, 0, 1], [-1, 0, 0, 1]); } else it(g.kind, mat(g.x, g.y, 0)); }
     // Lynet: platen lades, og så slår det ned
     for (const g of L.launchers) if (g.lyn && !g.sleiv && near(g.y, 15)) {
-      const paa = g.knapp === undefined || s.lit[g.knapp] > 0, ph = s.t % g.period, n = Math.floor(s.t / g.period), lad = paa ? clamp((ph - g.period + 1.3) / 1.3, 0, 1) : 0, X = g.x + 0.9, Y = g.y + 2.1; if (n !== g.n0) { if (g.n0 !== undefined && paa && rorer) { g.slag = 0.3; g.fro = n * 7.3 + g.x; const d = Math.abs(g.y - s.cy); this.snd.torden(clamp(1 - d / 26, 0.25, 1)); this.flash = Math.max(this.flash, 0.1); this.shake = Math.max(this.shake, 0.12); this.burst(16, X, Y, { v: 6, life: 0.4, c: [1.6, 2.4, 4], s: 0.025, t: 3 }); } g.n0 = n; }
+      const paa = g.knapp === undefined || s.lit[g.knapp] > 0, gt = s.t + (g.fase || 0), ph = gt % g.period, n = Math.floor(gt / g.period), lad = paa ? clamp((ph - g.period + 1.3) / 1.3, 0, 1) : 0, X = g.x + 0.9, Y = g.y + 2.1; if (n !== g.n0) { if (g.n0 !== undefined && paa && rorer) { g.slag = 0.3; g.fro = n * 7.3 + g.x; const d = Math.abs(g.y - s.cy); this.snd.torden(clamp(1 - d / 26, 0.25, 1)); this.flash = Math.max(this.flash, 0.1); this.shake = Math.max(this.shake, 0.12); this.burst(16, X, Y, { v: 6, life: 0.4, c: [1.6, 2.4, 4], s: 0.025, t: 3 }); } g.n0 = n; }
       if (lad > 0) { lys(X, Y, -0.95, 0.12 + 0.16 * lad + 0.05 * Math.sin(t * 50), [0.6, 0.8, 1], 1 + 4 * lad); for (let i = 0; i < 5; i++) if (hak(i + Math.floor(t * 20)) < lad) lys(g.x - 0.8 + 1.6 * hak(i * 3 + Math.floor(t * 20)), g.y + 0.05 + 0.25 * hak(i * 5 + Math.floor(t * 20)), 0.1, 0.03, [0.7, 0.85, 1], 3); }
       g.slag = Math.max(0, (g.slag || 0) - dt); if (g.slag > 0 && Math.sin(g.slag * 70) > -0.4) { let x = X, y = Y; for (let i = 0; i < 16; i++) { const nx = X + (hak(g.fro + i * 1.7) - 0.5) * (1.1 + i * 0.16), ny = y + 1.0, a = Math.atan2(ny - y, nx - x), l = Math.hypot(nx - x, ny - y); it('prikk', mat((x + nx) / 2, (y + ny) / 2, -0.9, a, l * 0.56, 0.05 + 0.06 * g.slag, 0.05), [0.75, 0.88, 1, 1], [7, 0, 0, 1]); x = nx; y = ny; } }
     }
     // Skydekkene du stiger gjennom, og de som reiser forbi langt der nede
-    for (const [Y, n, z0, c] of [[126, 14, -7, [0.62, 0.62, 0.78]], [147, 16, -7, [0.98, 0.9, 0.86]], [150, 8, -22, [1, 0.94, 0.9]], [168, 5, -26, [0.95, 0.97, 1]]]) if (near(Y, 22)) for (let i = 0; i < n; i++) { const w = 60 + -z0 * 1.4, x = ((((i * 9.7 + t * (0.25 + (i % 3) * 0.12)) % w) + w) % w) - w / 2; it('skydott', mat(x, Y - 1.6 + (i % 4) * 0.75, z0 - (i % 5) * 1.8, 0, 1.5 + (i % 3) * 0.7), [...c, 1], [0.04, 0, 0, 1]); }
-    if (near(141, 20)) { const x = ((t * 5) % 130) - 65; it('fly', mat(x, 139.5, -30, 0.03, 1.6)); for (let i = 1; i < 26; i++) lys(x - 3.6 - i * 1.3, 139.5, -30, 0.12 + i * 0.012, [0.95, 0.95, 1], 0.1, 0.5 * (1 - i / 26)); }
-    if (near(222, 22)) { const x = ((t * 0.9 + 14) % 70) - 35; it('satellitt', mat(x, 224 + x * 0.06, -13, 0.5 + t * 0.06, 1.2)); }
-    if (near(243, 20)) { const X = 9.6 + 0.3 * Math.sin(t * 0.4), Y = 243.0 + 0.4 * Math.sin(t * 0.55), M = mat(X, Y, -4.2, 0.25 + 0.12 * Math.sin(t * 0.3), 1.25); it('romfarer', M); it('romarm', mul(mul(M, mat(0.28, 0.2, 0)), mat(0, 0, 0, 0.35 * Math.sin(t * 4)))); if (this.playing && Math.abs(s.cy - 243) < 5 && s.still > 0.5) this.nar.once('romfarer', 'Someone is waving. Wave back. You have no arms, but it is the thought.'); }
-    if (y0 > 206) { const T = t * 0.23, n = Math.floor(T), u = (T - n) * 5; if (u < 1) { const x = (hak(n) - 0.2) * 40, y = y0 + 4 + hak(n + 3) * 9; for (let i = 0; i < 14; i++) lys(x - u * 26 + i * 0.5, y - u * 9 + i * 0.17, -24, 0.09 * (1 - i / 14), [1, 0.95, 0.8], 2 * (1 - u)); } }
+    for (const [h, n, z0, c] of [[Y(126), 14, -7, [0.62, 0.62, 0.78]], [Y(148), 16, -7, [0.98, 0.9, 0.86]], [Y(150), 8, -22, [1, 0.94, 0.9]], [Y(168), 5, -26, [0.95, 0.97, 1]]]) if (near(h, 22)) for (let i = 0; i < n; i++) { const w = 60 + -z0 * 1.4, x = ((((i * 9.7 + t * (0.25 + (i % 3) * 0.12)) % w) + w) % w) - w / 2; it('skydott', mat(x, h - 1.6 + (i % 4) * 0.75, z0 - (i % 5) * 1.8, 0, 1.5 + (i % 3) * 0.7), [...c, 1], [0.04, 0, 0, 1]); }
+    if (near(Y(141), 20)) { const x = ((t * 5) % 130) - 65; it('fly', mat(x, Y(139.5), -30, 0.03, 1.6)); for (let i = 1; i < 26; i++) lys(x - 3.6 - i * 1.3, Y(139.5), -30, 0.12 + i * 0.012, [0.95, 0.95, 1], 0.1, 0.5 * (1 - i / 26)); }
+    if (near(Y(222), 22)) { const x = ((t * 0.9 + 14) % 70) - 35; it('satellitt', mat(x, Y(224) + x * 0.06, -13, 0.5 + t * 0.06, 1.2)); }
+    if (near(Y(243), 20)) { const X = 9.6 + 0.3 * Math.sin(t * 0.4), M = mat(X, Y(243) + 0.4 * Math.sin(t * 0.55), -4.2, 0.25 + 0.12 * Math.sin(t * 0.3), 1.25); it('romfarer', M); it('romarm', mul(mul(M, mat(0.28, 0.2, 0)), mat(0, 0, 0, 0.35 * Math.sin(t * 4)))); if (this.playing && Math.abs(s.cy - Y(243)) < 5 && s.still > 0.5) this.nar.once('romfarer', 'Someone is waving. Wave back. You have no arms, but it is the thought.'); }
+    if (y0 > Y(206)) { const T = t * 0.23, n = Math.floor(T), u = (T - n) * 5; if (u < 1) { const x = (hak(n) - 0.2) * 40, y = y0 + 4 + hak(n + 3) * 9; for (let i = 0; i < 14; i++) lys(x - u * 26 + i * 0.5, y - u * 9 + i * 0.17, -24, 0.09 * (1 - i / 14), [1, 0.95, 0.8], 2 * (1 - u)); } }
+    // Nordlyset: piler i lufta viser hele tiden hvilken vei alt faller. Rosa er opp, grønt er ned
+    for (const q of this.level.snu) if (y0 > q.y0 - 12 && y0 < q.y1 + 12) { const o = s.oppned ? 1 : -1, c = o > 0 ? [1, 0.42, 0.85] : [0.35, 0.95, 0.65], k = 1 + 2 * Math.max(0, 1 - (t - (this.snudT ?? -9)) / 0.8); this.pilA = (this.pilA || 0) + o * k * 0.03; for (let i = 0; i < 26; i++) { const x = -11 + ((i * 7.31) % 22), h = 24, v = (((hak(i) * h + this.pilA) % h) + h) % h, y = y0 - h / 2 + v; if (y > q.y0 && y < q.y1) it('merke', mat(x, y, -1.6, (o * Math.PI) / 2, 0.55 + 0.35 * hak(i + 9)), [...c, 1], [0.7 * k, 0, 0, Math.min(0.75, 0.34 * k)]); } }
     this.neste = ZONES[this.zoneI + 1];
   },
 };

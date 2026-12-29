@@ -1,5 +1,8 @@
 import { hoyt } from './hoyt.js';
-// Banen: tolv soner fra skraphaugen til reiret på månen. De seks øverste ligger i hoyt.js. Høyder er i meter.
+import { rom } from './rom.js';
+import { Y } from './hoyde.js';
+// Banen: tolv soner fra skraphaugen til reiret på månen. De seks øverste ligger i hoyt.js, og gåterommet midt i hver av dem i rom.js.
+// Høydene her er fra den første tegningen. flytt() løfter alt til sin virkelige høyde (se hoyde.js).
 // look = hvordan formen tegnes, mat = hvordan den oppfører seg.
 
 export function buildLevel() {
@@ -34,7 +37,7 @@ export function buildLevel() {
   // Snelle: noe å slynge seg rundt
   const spool = (x, y, o = {}) => spools.push({ x, y, ...o });
   // Port: lukker seg bak deg i lett modus
-  const port = (y, look) => { const s = box(0, y, y > 60 ? 27 : 22.9, 0.25, 'tre', 'skjult'); s.gate = shapes.filter((q) => q.gate !== undefined).length; s.top = y; s.slag = look; };
+  const port = (y, look, w = y > 60 ? 27 : 22.9) => { const s = box(0, y, w, 0.25, 'tre', 'skjult'); s.gate = shapes.filter((q) => q.gate !== undefined).length; s.top = y; s.slag = look; };
   // Knapp: holdes nede av deg eller av halvparten du legger igjen. hold = sekunder den henger igjen etterpå
   const knapp = (id, x, y, hold, farge, kabel, z = -2.86) => buttons.push({ id, x, y: y + 0.26, hold, farge, kabel, z });
   // Takt: sol (0) og måne (1). Hvert sprett bytter hvilke som finnes
@@ -42,7 +45,7 @@ export function buildLevel() {
   // Vifte: løfter deg bare når du er flat som et seil
   const vifte = (x, y0, y1, w, o = {}) => { winds.push({ x0: x - w / 2, x1: x + w / 2, y0, y1, vx: 0, vy: 7.5, opp: true, ...o }); fans.push({ x, y: y0, w, y1, knapp: o.knapp, varm: o.varm }); };
   // Portalpar: [x, y, vinkel i grader]. Munningen peker dit vinkelen sier
-  const portal = (id, [x, y, a], [x2, y2, a2], o = {}) => { const r = Math.PI / 180, n = portals.length; portals.push({ id: n, par: id, x, y, a: a * r, w: 0.85, to: n + 1 }, { id: n + 1, par: id, x: x2, y: y2, a: a2 * r, w: 0.75, to: n, ...(o.knapp ? { knapp: o.knapp, a2: o.a2 * r } : {}) }); };
+  const portal = (id, [x, y, a], [x2, y2, a2], o = {}) => { const r = Math.PI / 180, n = portals.length; portals.push({ id: n, par: id, x, y, a: a * r, w: 0.85, to: n + 1 }, { id: n + 1, par: id, x: x2, y: y2, a: a2 * r, w: 0.75, to: n, ...(o.knapp ? { knapp: o.knapp, a2: o.a2 * r } : {}), fot: o.fot }); };
   const prop = (kind, x, y, z, o = {}) => props.push({ kind, x, y, z, ...o });
 
   // === 1. SKRAPHAUGEN 0–20 ==========================================================
@@ -89,7 +92,7 @@ export function buildLevel() {
   { const m = { kind: 'gli', dx: 13.0, dy: 0, period: 11, phase: 0.1, c: [-5.4, 31.6] }; magnets.push({ x: -5.4, y: 31.6, R: 5, F: 110, cycle: null, knapp: 'c', naar: false, motion: m, kran: true }); ball(-5.4, 31.6, 0.62, 'rust', 'magnet', { mag: magnets.length - 1, motion: m }); }
   // Pressa: båndet drar deg tilbake mot åpningen, og tre stanser slår i bølge mot deg
   box(-7.8, 33.4, 6.4, 0.5, 'stein', 'staal'); box(0.8, 33.4, 10.8, 0.5, 'rust', 'belte', { belte: 1.15 }); box(9.9, 33.4, 1.9, 0.5, 'tre', 'list');
-  box(3.0, 36.85, 15.9, 0.3, 'rust', 'staal');
+  box(4.2, 36.85, 13.5, 0.3, 'rust', 'staal'); box(-3.75, 36.85, 2.4, 0.22, 'tre', 'raatten', { felle: true });
   for (const [i, x] of [4.2, 1.0, -2.2].entries()) { box(x, 38.5, 1.6, 3.15, 'blank', 'skjult', { stanse: i, motion: { kind: 'stans', period: 2.7, phase: i * 0.37, D: 1.9, c: [x, 36] } }); block(x, 39.3, 2.0, 2.45, 'stansehus'); }
   // Lokket over ambolten gir bare etter når det smeller
   box(-7.9, 37.1, 5.9, 0.25, 'rust', 'luke', { smell: true });
@@ -103,8 +106,6 @@ export function buildLevel() {
   lamp(-5.5, 23.8, 1, 0.75, 0.42, 1.8, 10); lamp(1.6, 29.6, 1, 0.72, 0.4, 1.4, 9); lamp(6.8, 34.4, 1, 0.75, 0.42, 1.6, 10); lamp(-5.0, 38.4, 0.5, 0.75, 1, 1.4, 9);
 
   // === 3. KLOKKEVERKET 42–66 ========================================================
-  block(-1.5, 42.0, 2.4, 0.7, 'gulv', 'messing');
-  block(6.0, 42.0, 3.4, 0.7, 'gulv', 'messing');
   // Hemmelig 3: sitt på gjøkuret når det slår
   box(9.75, 46.6, 1.3, 1.4, 'tre', 'gjokur');
   launchers.push({ id: 'gjok', til: 60, x: 9.75, y: 46.6, box: [9.0, 46.7, 10.5, 47.2], period: 9, vx: 0, vy: 22.5 });
@@ -146,8 +147,6 @@ export function buildLevel() {
   lamp(-3.6, 72.6, 1, 0.7, 0.4, 1.2, 8); lamp(4.3, 79.6, 1, 0.72, 0.42, 1.3, 9);
 
   // === 5. LEDNINGENE 86–106 =========================================================
-  box(3.6, 87.4, 2.4, 0.3, 'tre', 'tverrtre');
-  box(-6.6, 87.4, 1.5, 0.3, 'tre', 'tverrtre');
   peg(0.5, 89.5, 'ledning'); peg(-3.8, 91.4, 'ledning');
   box(-7.3, 93.7, 1.4, 0.3, 'tre', 'tverrtre');
   winds.push({ x0: -7, y0: 94, x1: 9, y1: 101, vx: 7, vy: 0, period: 5, phase: 0, min: 0 });
@@ -169,7 +168,7 @@ export function buildLevel() {
   // Gåte: samme to lag som i klokka, bare større, og du veier nesten ingenting
   box(0, 118.0, 26, 0.4, 'kork', 'skylag', { takt: 0 }); box(0, 122.6, 26, 0.4, 'kork', 'skylag', { takt: 1 });
   vifte(7.6, 106.0, 116.4, 2.6, { varm: true });
-  winds.push({ x0: -9, y0: 113, x1: 9, y1: 123, vx: -6, vy: 0, period: 7, phase: 2, min: 0 });
+  winds.push({ x0: -9, y0: 113, x1: 9, y1: 118.8, vx: -6, vy: 0, period: 7, phase: 2, min: 0 });
   spool(0.4, 125.0, { motion: { kind: 'gli', dx: -3.4, dy: 0, period: 5.5 }, look: 'drage' });
   box(8.3, 108.6, 1.4, 0.7, 'gummi', 'sky'); box(-8.4, 113.0, 1.3, 0.7, 'gummi', 'sky');
   // Hemmelig 6: vekk den sovende fuglen
@@ -178,7 +177,7 @@ export function buildLevel() {
   feather(7.8, 113.4); feather(-7.4, 121.0);
 
   port(20.25, 'planker'); port(41.6, 'planker'); port(65.95, 'planker'); port(86.6, 'nett'); port(104.0, 'sky');
-  const texts = [], over = hoyt({ L: { shapes, pegs, secrets, launchers, texts, lamps, buttons }, box, poly, ball, peg, spool, knapp, feather, lamp, port, winds, vifte });
+  const texts = [], L = { shapes, pegs, secrets, launchers, texts, lamps, buttons, dun }, over = hoyt({ L, box, poly, ball, peg, spool, knapp, feather, lamp, port, winds, vifte });
 
   // Ledningene mellom isolatorene: [x, y] er et stolpefeste, tall er en knagg
   const pi = (x, y) => pegs.findIndex((p) => p.x === x && p.y === y);
@@ -191,30 +190,39 @@ export function buildLevel() {
   // Malt på veggene: [tekst, x, y, z, høyde]
   texts.push(
     ['every hop flips the day', -4.2, 49.4, -2.93, 0.42],
-    ['half of you is a remote control', -4.4, 23.0, -2.8, 0.4],
-    ['wait for the bang', -7.9, 36.15, -2.86, 0.36],
     ['shiny = slippery', -6.6, 68.2, -1.0, 0.4],
   );
+
+  // Alt over legges oppå det som er lagt til under det
+  const sett = new Set(), en = (o, ...k) => { for (const q of k) if (typeof o?.[q] === 'number') o[q] = Y(o[q]); }, par = (l) => l?.forEach((p) => { p[1] = Y(p[1]); }), rute = (r) => { r[1] = Y(r[1]); r[3] = Y(r[3]); };
+  const vandrer = (o) => { const m = o.motion; if (m?.c && !sett.has(m)) { sett.add(m); m.c[1] = Y(m.c[1]); } };
+  for (const s of shapes) { if (s.verts) par(s.verts); else en(s, 'y'); en(s, 'top'); vandrer(s); }
+  for (const l of [pegs, magnets, dun, lamps, props, gears, spools, buttons, fans, portals, over.bobler, over.tagger, over.ting]) for (const o of l) { en(o, 'y', 'y1'); vandrer(o); par(o.kabel); }
+  for (const w of [...winds, ...over.snu]) en(w, 'y0', 'y1');
+  for (const p of [...pipes, ...secrets]) { par(p.pts); rute(p.mouth); en(p, 'til'); } for (const q of launchers) { en(q, 'y', 'til'); rute(q.box); }
+  for (const w of wires) par(w.filter(Array.isArray)); for (const t of texts) t[2] = Y(t[2]); for (const b of over.bilder) par(b.linjer);
+  for (const o of [over.lokk, over.lokk.hard, over.lokk.lett]) en(o, 'y', 'y0');
+  rom({ L, box, block, peg, spool, plate, knapp, port, lamp, vifte, magnet, portal, ...over });
 
   return {
     shapes, pegs, magnets, winds, dun, pipes, lamps, props, gears, texts, wires, secrets, launchers, spools, buttons, fans, portals, ...over,
     start: { x: -12, y: 0.17 }, ground: 0, top: TOPP,
-    end: { x: -4.2, y: 254.7, r: 1.4 },
+    end: { x: -4.2, y: Y(254.7), r: 1.4 },
   };
 }
 
-export const TOPP = 254, SNARVEIER = 8; // høyden på reiret og antall skjulte veier
+export const TOPP = Math.round(Y(254)), SNARVEIER = 8; // høyden på reiret og antall skjulte veier
 export const ZONES = [
   { id: 'skrap', name: 'The Scrapheap', y: -10 },
-  { id: 'verk', name: 'The Workshop', y: 20.5 },
-  { id: 'klokke', name: 'The Clockwork', y: 41.8 },
-  { id: 'tak', name: 'The Rooftops', y: 66.2 },
-  { id: 'ledning', name: 'The Wires', y: 86 },
-  { id: 'himmel', name: 'The Sky', y: 106 },
-  { id: 'torden', name: 'The Thunderhead', y: 127 },
-  { id: 'trekk', name: 'The Flyway', y: 148 },
-  { id: 'boble', name: 'The Bubble Works', y: 169.2 },
-  { id: 'nordlys', name: 'The Northern Lights', y: 190.2 },
-  { id: 'stjerner', name: 'The Constellations', y: 211 },
-  { id: 'bane', name: 'The Orbit', y: 232.2 },
+  { id: 'verk', name: 'The Workshop', y: Y(20.5) },
+  { id: 'klokke', name: 'The Clockwork', y: Y(41.8) },
+  { id: 'tak', name: 'The Rooftops', y: Y(66.2) },
+  { id: 'ledning', name: 'The Wires', y: Y(86) },
+  { id: 'himmel', name: 'The Sky', y: Y(106) },
+  { id: 'torden', name: 'The Thunderhead', y: Y(127) },
+  { id: 'trekk', name: 'The Flyway', y: Y(148) },
+  { id: 'boble', name: 'The Bubble Works', y: Y(169.2) },
+  { id: 'nordlys', name: 'The Northern Lights', y: Y(190.2) },
+  { id: 'stjerner', name: 'The Constellations', y: Y(211) },
+  { id: 'bane', name: 'The Orbit', y: Y(232.2) },
 ];
